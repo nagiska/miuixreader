@@ -14,4 +14,4 @@
 - 搜索框、按钮、文本和书卡是真正的 Miuix 组件，通过少量显式绑定交给 [Fast Compose 0.3.0](https://github.com/fast-compose/fast-compose/blob/v0.3.0/docs/LIBRARY.md) 渲染。它在运行时解释支持的 Kotlin 片段，包括本示例的输入事件、文案和匹配条件。
 - 只监视用户明确选择的文本文件，最大 16 KiB，不取得整个下载目录的权限。切后台停止轮询，不存书库状态；关闭 App 后可重新选择文件。
 - 这不是整个 MiuixReader 的 Kotlin 热更新。需要新原生绑定、读取真实书库或更改阅读功能时，要正常改项目并构建。也不保证任意 Kotlin 代码或任意组件都能解释。
-- 启用试点仅用于该分支的 GitHub Actions（`-PbookshelfPreview=true`）；其余构建不加载该模块。CI 检查两个实际 Kotlin 片段的匹配结果、源码读入边界、Lint 与安装包构建。实际渲染、文本输入、点击回调和手机刷新速度仍要跑真机验收。
+- 启用试点仅用于该分支的 GitHub Actions（`-PbookshelfPreview=true`）；其余构建不加载该模块。CI 检查两个实际 Kotlin 片段的匹配结果、源码读入边界、Lint 与安装包构建。上传前还会检查 APK 的独立包名及最终合并的权限，确保没有联网或广泛的共享文件读取权限。实际渲染、文本输入、点击回调和手机刷新速度仍要跑真机验收。

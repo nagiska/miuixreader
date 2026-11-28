@@ -35,6 +35,29 @@ jobs:
       - name: Run bookshelf preview verification
         run: ./gradlew :bookshelf-preview:testDebugUnitTest :bookshelf-preview:lintDebug :bookshelf-preview:assembleDebug -PbookshelfPreview=true --stacktrace
 
+      - name: Verify the standalone APK before uploading
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apks=(bookshelf-preview/build/outputs/apk/debug/*.apk)
+          if ((${#apks[@]} != 1)); then
+            echo "Expected one preview APK, found ${#apks[@]}" >&2
+            exit 1
+          fi
+          aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
+          package_id="$("$aapt2" dump packagename "${apks[0]}")"
+          if [[ "$package_id" != 'io.github.nagiska.miuixreader.preview' ]]; then
+            echo "Refusing to upload APK with unexpected application ID: $package_id" >&2
+            exit 1
+          fi
+          permissions="$("$aapt2" dump permissions "${apks[0]}")"
+          for name in INTERNET ACCESS_NETWORK_STATE MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE READ_MEDIA_AUDIO READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
+            if [[ "$permissions" == *"android.permission.$name"* ]]; then
+              echo "Preview APK unexpectedly requests android.permission.$name" >&2
+              exit 1
+            fi
+          done
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
