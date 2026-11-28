@@ -1,0 +1,44 @@
+name: Bookshelf Preview
+
+on:
+  push:
+    branches: [prototype/bookshelf-live-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android API 37
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Run bookshelf preview verification
+        run: ./gradlew :bookshelf-preview:testDebugUnitTest :bookshelf-preview:lintDebug :bookshelf-preview:assembleDebug -PbookshelfPreview=true --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: bookshelf-preview-debug
+          path: bookshelf-preview/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 90

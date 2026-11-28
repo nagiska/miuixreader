@@ -35,3 +35,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "MiuixReader"
 include(":app")
+
+if (providers.gradleProperty("bookshelfPreview").orNull == "true") {
+    include(":bookshelf-preview")
+}
