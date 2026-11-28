@@ -43,14 +43,18 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
+private const val STATE_SOURCE_URI = "bookshelf.sourceUri"
+private const val STATE_TITLE_ONLY = "bookshelf.titleOnlyExample"
+
 /** Standalone preview: no ReaderApplication, database, or book permissions. */
 class BookshelfPreviewActivity : ComponentActivity() {
     private lateinit var baseline: String
     private lateinit var titleOnlyExample: String
     private var source by mutableStateOf("")
-    private var sourceStatus by mutableStateOf("内置示例 · 按书名或作者")
+    private var sourceStatus by mutableStateOf("")
     private var revision by mutableIntStateOf(0)
     private var document: Uri? = null
+    private var useTitleOnlyExample = false
     private var watcher: Job? = null
     private val openSource = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -64,10 +68,14 @@ class BookshelfPreviewActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         baseline = assets.open("ShelfSearch.kt").use(::readPreviewSource)
         titleOnlyExample = assets.open("ShelfSearchTitleOnly.kt").use(::readPreviewSource)
-        source = baseline
+        useTitleOnlyExample = savedInstanceState?.getBoolean(STATE_TITLE_ONLY) ?: false
+        document = savedInstanceState?.getString(STATE_SOURCE_URI)?.let(Uri::parse)
+        val initialSource = exampleSource()
+        source = initialSource
+        sourceStatus = if (document == null) exampleStatus() else "正在恢复选中的预览文件…"
         enableEdgeToEdge()
         setContent {
-            val code = rememberComposeCode(baseline)
+            val code = rememberComposeCode(initialSource)
             val nextSource = source
             LaunchedEffect(nextSource) {
                 if (code.source != nextSource) code.update(nextSource)
@@ -90,10 +98,10 @@ class BookshelfPreviewActivity : ComponentActivity() {
                     TextButton(text = "选择实时预览文件", onClick = { openSource.launch(arrayOf("*/*")) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(text = "按书名或作者", onClick = {
-                            showExample(baseline, "按书名或作者")
+                            showExample(titleOnly = false)
                         })
                         TextButton(text = "只搜书名", onClick = {
-                            showExample(titleOnlyExample, "只搜书名")
+                            showExample(titleOnly = true)
                         })
                     }
                     if (code.diagnostics.any { it.severity == Diagnostic.Severity.ERROR }) {
@@ -121,13 +129,25 @@ class BookshelfPreviewActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun showExample(example: String, label: String) {
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SOURCE_URI, document?.toString())
+        outState.putBoolean(STATE_TITLE_ONLY, useTitleOnlyExample)
+    }
+
+    private fun showExample(titleOnly: Boolean) {
         watcher?.cancel()
         watcher = null
         document = null
-        sourceStatus = "内置示例 · $label"
-        applySource(example)
+        useTitleOnlyExample = titleOnly
+        sourceStatus = exampleStatus()
+        applySource(exampleSource())
     }
+
+    private fun exampleSource(): String = if (useTitleOnlyExample) titleOnlyExample else baseline
+
+    private fun exampleStatus(): String =
+        if (useTitleOnlyExample) "内置示例 · 只搜书名" else "内置示例 · 按书名或作者"
 
     private fun watchSource() {
         watcher?.cancel()
