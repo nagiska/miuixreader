@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MiuixReader 开发版</string>
+    <string name="reader_dev_preview_title">书架实时预览</string>
+    <string name="reader_dev_preview_summary">用本开发版的书和进度预览书卡样式。请选择你正在开发的共用 Kotlin 源码。</string>
+    <string name="reader_dev_preview_pick">选择共享源码</string>
+    <string name="reader_dev_preview_disable">关闭预览</string>
+    <string name="reader_dev_preview_off">已关闭 · 显示原版书卡</string>
+    <string name="reader_dev_preview_reading">正在读取选中的源码…</string>
+    <string name="reader_dev_preview_active">实时预览已开启 · 源码版本 %1$d</string>
+    <string name="reader_dev_preview_bad_file">读不到源码，请选择非空的 UTF-8 文件（最大 16 KiB）。</string>
+    <string name="reader_dev_preview_access_lost">读文件授权已失效，请重新选择。</string>
+    <string name="reader_dev_preview_code_error">这版源码暂时不能预览，已显示原版书卡。</string>
+</resources>

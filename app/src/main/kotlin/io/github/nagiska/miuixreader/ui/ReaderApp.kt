@@ -127,6 +127,7 @@ fun ReaderApp(
     onEditBook: (BookEntity, String, String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val shelfPreview = rememberReaderDevPreview()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<BookEntity?>(null) }
@@ -147,6 +148,7 @@ fun ReaderApp(
     ReaderTheme(themeMode = state.preferences.themeMode) {
         CompositionLocalProvider(
             LocalLiquidGlassOpacity provides state.preferences.liquidGlassOpacity,
+            LocalShelfCardPreview provides shelfPreview,
         ) {
             val homeBackdrop = rememberLayerBackdrop()
             Scaffold(containerColor = Color.Transparent) { _ ->
@@ -718,37 +720,34 @@ private fun BookRowContent(
     val progress = remember(book.lastOpenedAt, book.progression, book.format) {
         book.overallReadingProgress()
     }
-    if (featured) {
-        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-            Text(
-                text = stringResourceCompat(R.string.book_recently_read),
-                color = MiuixTheme.colorScheme.primary,
-                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-            BookRowDetails(book = book, featured = true, onDelete = onDelete, onEdit = onEdit)
-            Spacer(Modifier.height(14.dp))
-            BookReadingProgress(progress = progress, neverOpened = false)
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            BookRowDetails(book = book, featured = false, onDelete = onDelete, onEdit = onEdit)
-            // Keep the bar in the existing bottom padding without affecting the card's measured size.
-            Box(modifier = Modifier.matchParentSize().padding(horizontal = 14.dp, vertical = 4.dp)) {
-                BookReadingProgress(
-                    progress = progress,
-                    neverOpened = book.lastOpenedAt == null,
-                    showLabel = false,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+    val details: @Composable (String, Boolean) -> Unit = { title, featuredDetails ->
+        BookRowDetails(book = book, title = title, featured = featuredDetails, onDelete = onDelete, onEdit = onEdit)
+    }
+    CompositionLocalProvider(LocalShelfCardDetails provides details) {
+        val preview = LocalShelfCardPreview.current
+        val neverOpened = book.lastOpenedAt == null
+        if (preview == null) {
+            LiveShelfCard(featured, book.title, progress, neverOpened)
+        } else {
+            preview.RenderCard(featured, book.title, progress, neverOpened)
         }
     }
 }
 
 @Composable
+internal fun ShelfRecentLabel(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResourceCompat(R.string.book_recently_read),
+        color = MiuixTheme.colorScheme.primary,
+        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun BookRowDetails(
     book: BookEntity,
+    title: String,
     featured: Boolean,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
@@ -761,7 +760,7 @@ private fun BookRowDetails(
         BookCover(book = book, featured = featured)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                text = book.title,
+                text = title,
                 maxLines = if (featured) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = if (featured) {
@@ -831,7 +830,7 @@ private fun BookCover(book: BookEntity, featured: Boolean) {
 }
 
 @Composable
-private fun BookReadingProgress(
+internal fun ShelfCardProgress(
     progress: Float?,
     neverOpened: Boolean,
     showLabel: Boolean = true,
@@ -1034,6 +1033,7 @@ private fun SettingsScreen(
                 onClick = onImportReaderBackground,
                 onClear = onClearReaderBackground,
             )
+            LocalShelfCardPreview.current?.Controls()
             Spacer(Modifier.height(32.dp))
         }
     }

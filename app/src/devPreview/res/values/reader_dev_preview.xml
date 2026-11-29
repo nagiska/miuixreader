@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Miuix Reader Dev</string>
+    <string name="reader_dev_preview_title">Live bookshelf preview</string>
+    <string name="reader_dev_preview_summary">Preview book card layout with the books and progress in this app. Only select the shared Kotlin source you are developing.</string>
+    <string name="reader_dev_preview_pick">Select shared source</string>
+    <string name="reader_dev_preview_disable">Turn preview off</string>
+    <string name="reader_dev_preview_off">Off · using compiled cards</string>
+    <string name="reader_dev_preview_reading">Reading selected source…</string>
+    <string name="reader_dev_preview_active">Live preview on · source version %1$d</string>
+    <string name="reader_dev_preview_bad_file">Cannot read source. Select the non-empty UTF-8 file (up to 16 KiB).</string>
+    <string name="reader_dev_preview_access_lost">File access expired. Please select the file again.</string>
+    <string name="reader_dev_preview_code_error">Source could not render the card. Using compiled cards.</string>
+</resources>

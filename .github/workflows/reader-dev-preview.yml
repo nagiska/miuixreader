@@ -1,0 +1,126 @@
+name: Reader Dev Preview
+
+on:
+  push:
+    branches: [prototype/reader-dev-live-preview]
+
+permissions:
+  contents: read
+
+jobs:
+  preview-trial:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android API 37
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Verify ordinary builds and preserve baselines
+        run: |
+          set -euo pipefail
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace
+          mkdir -p "$RUNNER_TEMP/reader-dev-preview-baseline"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/reader-dev-preview-baseline/release.apk"
+
+          aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
+          verify_ordinary_apk() {
+            local apk="$1" expected_id="$2" entries
+            test "$("$aapt2" dump packagename "$apk")" = "$expected_id"
+            entries="$(unzip -Z1 "$apk")"
+            if grep -qxF 'assets/LiveShelfCard.kt' <<< "$entries"; then
+              echo "Unexpected LiveShelfCard.kt asset in $apk" >&2
+              return 1
+            fi
+          }
+          verify_ordinary_apk "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" "io.github.nagiska.miuixreader.debug"
+          verify_ordinary_apk "$RUNNER_TEMP/reader-dev-preview-baseline/release.apk" "io.github.nagiska.miuixreader"
+
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt"
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"
+          if grep -F 'io.github.fast-compose:fast-compose' "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt" "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"; then
+            echo "Fast Compose leaked into an ordinary runtime dependency graph" >&2
+            exit 1
+          fi
+
+      - name: Build and verify opt-in debug preview
+        run: |
+          set -euo pipefail
+          ./gradlew -PreaderDevPreview=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+          preview_apk=app/build/outputs/apk/debug/app-debug.apk
+          aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
+          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.dev"
+          unzip -p "$preview_apk" assets/LiveShelfCard.kt | cmp - app/src/main/kotlin/io/github/nagiska/miuixreader/ui/LiveShelfCard.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          name = 'io.github.nagiska.miuixreader.ui.ReaderDevSourceTest'
+          report = Path('app/build/test-results/testDebugUnitTest') / f'TEST-{name}.xml'
+          tests = ET.parse(report).getroot()
+          assert tests.get('name') == name and int(tests.get('tests', 0)) >= 4
+          assert all(tests.get(key) == '0' for key in ('failures', 'errors', 'skipped'))
+          print(f"Verified {tests.get('tests')} executed source tests")
+          PY
+
+          ./gradlew -PreaderDevPreview=true :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
+          grep -F 'io.github.fast-compose:fast-compose:0.3.0' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
+
+          normal_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/normal-permissions.txt"
+          preview_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/preview-permissions.txt"
+          "$aapt2" dump permissions "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" \
+            | sed -n "/^[[:space:]]*uses-permission/p" \
+            | sed 's/io\.github\.nagiska\.miuixreader\.debug/<APP_ID>/g' \
+            | sort -u > "$normal_permissions"
+          "$aapt2" dump permissions "$preview_apk" \
+            | sed -n "/^[[:space:]]*uses-permission/p" \
+            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.dev/<APP_ID>/g' \
+            | sort -u > "$preview_permissions"
+          test -s "$normal_permissions"
+          diff -u "$normal_permissions" "$preview_permissions"
+
+      - name: Verify release remains ordinary with preview property
+        run: |
+          set -euo pipefail
+          ./gradlew -PreaderDevPreview=true :app:assembleRelease --stacktrace
+          release_apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
+          test "$("$aapt2" dump packagename "$release_apk")" = "io.github.nagiska.miuixreader"
+          entries="$(unzip -Z1 "$release_apk")"
+          release_graph="$(./gradlew -PreaderDevPreview=true :app:dependencies --configuration releaseRuntimeClasspath --console=plain)"
+          if grep -qxF 'assets/LiveShelfCard.kt' <<< "$entries" || grep -Fq 'io.github.fast-compose:fast-compose' <<< "$release_graph"; then
+            echo "Preview leaked into the release with the opt-in property set" >&2
+            exit 1
+          fi
+
+      - name: Upload opt-in preview APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: reader-dev-preview-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
