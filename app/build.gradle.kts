@@ -106,6 +106,7 @@ android {
         getByName("release").java.srcDir("src/withoutDevPreview/java")
         if (readerDevPreview) {
             getByName("debug").res.srcDir("src/devPreview/res")
+            getByName("debug").manifest.srcFile("src/devPreview/AndroidManifest.xml")
         }
     }
 
