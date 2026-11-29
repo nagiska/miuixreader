@@ -42,12 +42,9 @@ class LibraryViewModel(
         isImporting,
         message,
     ) { books, search, preferences, importing, status ->
-        val normalized = search.trim()
+        val normalized = normalizeBookshelfQuery(search)
         LibraryUiState(
-            books = books.filter { book ->
-                normalized.isBlank() || book.title.contains(normalized, ignoreCase = true) ||
-                    book.author.contains(normalized, ignoreCase = true)
-            },
+            books = books.filter { book -> matchesBookshelfSearch(book.title, book.author, normalized) },
             query = search,
             preferences = preferences,
             isImporting = importing,

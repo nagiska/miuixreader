@@ -44,17 +44,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 private const val STATE_SOURCE_URI = "bookshelf.sourceUri"
-private const val STATE_TITLE_ONLY = "bookshelf.titleOnlyExample"
+private const val BUILT_IN_STATUS = "内置源码 · 与试验分支的阅读器共用"
 
 /** Standalone preview: no ReaderApplication, database, or book permissions. */
 class BookshelfPreviewActivity : ComponentActivity() {
     private lateinit var baseline: String
-    private lateinit var titleOnlyExample: String
+    private lateinit var demoSource: String
     private var source by mutableStateOf("")
     private var sourceStatus by mutableStateOf("")
     private var revision by mutableIntStateOf(0)
     private var document: Uri? = null
-    private var useTitleOnlyExample = false
     private var watcher: Job? = null
     private val openSource = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -66,21 +65,20 @@ class BookshelfPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        baseline = assets.open("ShelfSearch.kt").use(::readPreviewSource)
-        titleOnlyExample = assets.open("ShelfSearchTitleOnly.kt").use(::readPreviewSource)
-        useTitleOnlyExample = savedInstanceState?.getBoolean(STATE_TITLE_ONLY) ?: false
+        baseline = assets.open("BookshelfSearch.kt").use(::readPreviewSource)
+        demoSource = assets.open("ShelfSearch.kt").use(::readPreviewSource)
         document = savedInstanceState?.getString(STATE_SOURCE_URI)?.let(Uri::parse)
-        val initialSource = exampleSource()
-        source = initialSource
-        sourceStatus = if (document == null) exampleStatus() else "正在恢复选中的预览文件…"
+        source = baseline
+        sourceStatus = if (document == null) BUILT_IN_STATUS else "正在恢复选中的预览文件…"
         enableEdgeToEdge()
         setContent {
-            val code = rememberComposeCode(initialSource)
+            val code = rememberComposeCode(bookshelfPreviewSource(baseline, demoSource))
             val nextSource = source
             LaunchedEffect(nextSource) {
-                if (code.source != nextSource) code.update(nextSource)
+                val program = bookshelfPreviewSource(nextSource, demoSource)
+                if (code.source != program) code.update(program)
             }
-            val registry = rememberBasicRegistry(ShelfMiuixBindings)
+            val registry = rememberBasicRegistry(ShelfMiuixBindings, BookshelfSearchStringBindings)
             val theme = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(controller = theme) {
                 Column(
@@ -92,24 +90,19 @@ class BookshelfPreviewActivity : ComponentActivity() {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("MiuixReader 书架预览", style = MiuixTheme.textStyles.body1)
-                    Text("只用三本演示书，不读你的书库。", style = MiuixTheme.textStyles.body2)
+                    Text("MiuixReader 共享预览", style = MiuixTheme.textStyles.body1)
+                    Text("共用书架搜索代码，只用三本演示书。", style = MiuixTheme.textStyles.body2)
                     Text("$sourceStatus · 源码更新 $revision 次", style = MiuixTheme.textStyles.body2)
-                    TextButton(text = "选择实时预览文件", onClick = { openSource.launch(arrayOf("*/*")) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(text = "按书名或作者", onClick = {
-                            showExample(titleOnly = false)
-                        })
-                        TextButton(text = "只搜书名", onClick = {
-                            showExample(titleOnly = true)
-                        })
+                        TextButton(text = "选择共享源码", onClick = { openSource.launch(arrayOf("*/*")) })
+                        TextButton(text = "恢复内置版", onClick = ::showBuiltInSource)
                     }
                     if (code.diagnostics.any { it.severity == Diagnostic.Severity.ERROR }) {
                         Text("源码暂时有语法错误，保留上次能解析的画面。")
                     }
                     FastComposeContent(
                         code = code,
-                        entry = "ShelfSearchPreview",
+                        entry = "SharedBookshelfPreview",
                         registry = registry,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -132,22 +125,15 @@ class BookshelfPreviewActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_SOURCE_URI, document?.toString())
-        outState.putBoolean(STATE_TITLE_ONLY, useTitleOnlyExample)
     }
 
-    private fun showExample(titleOnly: Boolean) {
+    private fun showBuiltInSource() {
         watcher?.cancel()
         watcher = null
         document = null
-        useTitleOnlyExample = titleOnly
-        sourceStatus = exampleStatus()
-        applySource(exampleSource())
+        sourceStatus = BUILT_IN_STATUS
+        applySource(baseline)
     }
-
-    private fun exampleSource(): String = if (useTitleOnlyExample) titleOnlyExample else baseline
-
-    private fun exampleStatus(): String =
-        if (useTitleOnlyExample) "内置示例 · 只搜书名" else "内置示例 · 按书名或作者"
 
     private fun watchSource() {
         watcher?.cancel()

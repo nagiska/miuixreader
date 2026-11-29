@@ -13,7 +13,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
-            android:name=".BookshelfPreviewActivity"
+            android:name="io.github.nagiska.miuixreader.preview.BookshelfPreviewActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

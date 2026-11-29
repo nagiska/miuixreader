@@ -18,6 +18,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** Only these native Miuix controls are exposed to the scripted shelf. They don't access app data. */
 internal object ShelfMiuixBindings : BindingPack {
     override fun install(registry: Registry) = with(registry) {
+        // Imports are ignored in single-source previews; match the canonical file's aliases.
+        composable("BookshelfMessage(text, color)") { args ->
+            Text(text = args.string("text"), color = args.color("color"))
+        }
+        composable("BookshelfButton(text, onClick)") { args ->
+            TextButton(text = args.string("text"), onClick = args.action("onClick"))
+        }
         composable("ShelfField(value, hint, onValueChange)") { args ->
             TextField(
                 value = args.string("value"),

@@ -393,10 +393,12 @@ private fun BookshelfScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 } else {
-                    Text(
-                        text = stringResourceCompat(R.string.search_empty),
+                    BookshelfSearchEmpty(
+                        message = stringResourceCompat(R.string.search_empty),
+                        clearLabel = stringResourceCompat(R.string.clear_search),
+                        contentColor = headerColor,
                         modifier = Modifier.align(Alignment.Center),
-                        color = headerColor,
+                        onClear = { onQueryChange("") },
                     )
                 }
             } else {

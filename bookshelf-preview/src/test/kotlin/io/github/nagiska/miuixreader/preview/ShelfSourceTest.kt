@@ -12,21 +12,28 @@ import org.junit.Test
 
 class ShelfSourceTest {
     @Test
-    fun changingTheSourceChangesWhichBooksMatch() {
-        val baseline = readFixture("ShelfSearch.kt")
-        val titleOnly = readFixture("ShelfSearchTitleOnly.kt")
+    fun previewInterpretsTheCompiledReadersSearchSource() {
+        val readerSource = readSource("bookshelfPreview.readerSearchSource")
+        val driver = readSource("bookshelfPreview.driver")
+        val baseline = interpreter(readerSource, driver)
+        val authorMatch = " || author.contains(query, ignoreCase = true)"
+        check(authorMatch in readerSource)
+        val titleOnly = interpreter(readerSource.replace(authorMatch, ""), driver)
 
         val books = listOf("浮光之城" to "林岚", "纸上星河" to "陈弦", "山间来信" to "林岚")
-        fun count(interpreter: Interpreter, query: String): Int = books.count { (title, author) ->
-            interpreter.call("matchesShelfBook", title, author, query) == true
+        fun count(interpreter: Interpreter, query: String): Int {
+            val normalized = interpreter.call("normalizeBookshelfQuery", query)
+            return books.count { (title, author) ->
+                interpreter.call("matchesBookshelfSearch", title, author, normalized) == true
+            }
         }
-
         assertEquals(2, count(baseline, " 林岚 "))
         assertEquals(0, count(titleOnly, " 林岚 "))
-        for (fixture in listOf(baseline, titleOnly)) {
-            assertEquals(1, count(fixture, "星河"))
-            assertEquals(3, count(fixture, ""))
-            assertEquals(true, fixture.call("matchesShelfBook", "Orbital", "Lin", " ORB "))
+        for (preview in listOf(baseline, titleOnly)) {
+            assertEquals(0, count(preview, "不存在"))
+            assertEquals(1, count(preview, "星河"))
+            assertEquals(3, count(preview, ""))
+            assertEquals(true, preview.call("matchesBookshelfSearch", "Orbit", "Lin", "ORBıT"))
         }
     }
 
@@ -41,15 +48,14 @@ class ShelfSourceTest {
         assertThrows(IOException::class.java) { readPreviewSource(" \n".byteInputStream()) }
     }
 
-    private fun readFixture(name: String): Interpreter {
-        val fixturesDir = requireNotNull(System.getProperty("bookshelfPreview.fixturesDir")) {
-            "Missing path to the preview APK's source fixtures"
-        }
-        val fixture = File(fixturesDir, name)
-        require(fixture.isFile) { "Missing test fixture: $fixture" }
-        val source = fixture.inputStream().use(::readPreviewSource)
-        val parsed = KotlinParser.parse(source, path = name)
+    private fun readSource(property: String): String {
+        val path = requireNotNull(System.getProperty(property)) { "Missing path property: $property" }
+        return File(path).inputStream().use(::readPreviewSource)
+    }
+
+    private fun interpreter(readerSource: String, driver: String): Interpreter {
+        val parsed = KotlinParser.parse(bookshelfPreviewSource(readerSource, driver), path = "BookshelfSearch.kt")
         assertFalse(parsed.diagnostics.joinToString(), parsed.hasErrors)
-        return Interpreter(parsed.program, Registry())
+        return Interpreter(parsed.program, Registry().apply { install(BookshelfSearchStringBindings) })
     }
 }

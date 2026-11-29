@@ -1,20 +1,16 @@
-# MiuixReader 书架实时预览试点
+# MiuixReader 共享书架预览
 
-这是独立试验 APK，不覆盖正式版或普通调试版。只画一个带三本演示书的搜索页，不读取书库或书籍文件，不需要联网、ADB、Root 或存储管理权限。
+试验 App 只用三本演示书，有单独的包名，不覆盖正式版、普通调试版或第一版预览。
+
+- 阅读器直接编译 [BookshelfSearch.kt](../app/src/main/kotlin/io/github/nagiska/miuixreader/ui/BookshelfSearch.kt)，其中有搜索规则和无结果时的 Miuix 界面。搜索仍按书名或作者匹配，不改变原有空格和大小写规则。
+- GitHub Actions 构建时，将这同一个文件原样打进试验 APK，并在上传前逐字节比对。预览用 Fast Compose 解释它，只补了三个适配：原生 Miuix 文本、按钮和 Kotlin 的忽略大小写匹配。假书、输入框和试搜按钮只在预览里。
 
 ## 手机上怎么试
 
-1. 等试验分支的 [Bookshelf Preview Actions](https://github.com/nagiska/miuixreader/actions/workflows/bookshelf-preview.yml) 通过，下载该次运行的 `bookshelf-preview-debug`，解压并安装其中的 APK（需要 Android 13 及以上）。启动「MiuixReader 书架预览」。
-2. 在「按书名或作者」示例里，先看搜索框提示，再点「试搜作者『林岚』」：应找到 2 本。
-3. 切到「只搜书名」示例，提示应变成「只搜书名」。再次点同一个试搜按钮：应找到 0 本；搜索「星河」仍应找到 1 本。这两个示例加载的是不同的 Kotlin 源码，不是两张截图。
-4. 试自动刷新时，点「选择实时预览文件」，从手机本地的「下载 → DSH-Go → MiuixReader-Preview」选 `ShelfSearch.kt`。如果该文件还未准备好，复制本目录 `src/main/assets/ShelfSearch.kt` 到那里。选好后先点「试搜作者『林岚』」，确认找到 2 本。
-5. 切回聊天，说「只改下载目录里选中的预览文件：提示改成『只搜书名』，作者名不再匹配」。不需要自己打开源码。让 AI **就地改同一个文件**，不要另存，也不要改正式项目。切回试验 App 后不要点顶部的两个内置示例按钮（那会停止监听文件）。清空搜索，看提示是否已经改了，再点同一个试搜按钮，确认结果变为 0 本。
+1. 在 [Bookshelf Preview Actions](https://github.com/nagiska/miuixreader/actions/workflows/bookshelf-preview.yml) 找到 `prototype/bookshelf-shared-preview` 的成功构建，下载 `bookshelf-preview-debug` 里的 APK。安装并打开「MiuixReader 共享预览」（Android 13 及以上）。
+2. 点「试搜不存在的书」，应显示 0 本和「清空搜索」。点「清空搜索」，输入会清空，恢复 3 本。点「试搜作者『林岚』」仍应找到 2 本。
+3. 试免重装时，点「选择共享源码」，选手机本地「下载 / DSH-Go / MiuixReader-Shared-Preview / BookshelfSearch.kt」。这是项目源码的同步副本，不是第二份手写规则。让 AI 改项目里的文件，再把内容同步到**已选中的同一个文件**；不用自己改代码或重装。不要点「恢复内置版」，那会停止监听。
 
-预览在前台时每 700 毫秒检查一次文件。切回 App 会重新读取，不用点更新按钮或重装。计数只说明读到了不同的源码，不能代替检查提示和点击结果。语法有错时，如果已存在能解析的版本，会保留上一版画面；更新后搜索框可能清空。
+预览在前台每 700 毫秒检查文件，切回来也会重新读取。重载可能清空输入；计数表示读到了不同版本，不等同于成功渲染。脚本语法不完整时会保留上一版可解析画面；文件授权失效时请重新选择。试验 App 不联网、不读真实书库，也没有全盘读取权限。
 
-## 本试点能证明什么
-
-- 搜索框、按钮、文本和书卡是真正的 Miuix 组件，通过少量显式绑定交给 [Fast Compose 0.3.0](https://github.com/fast-compose/fast-compose/blob/v0.3.0/docs/LIBRARY.md) 渲染。它在运行时解释支持的 Kotlin 片段，包括本示例的输入事件、文案和匹配条件。
-- 只监视用户明确选择的文本文件，最大 16 KiB，不取得整个下载目录的权限。切后台停止轮询。旋转屏幕等导致界面重建时会恢复所选文件或内置示例；如果系统的单文件读取授权已失效，页面会提示重新选择。不会保存文件内容或申请长期授权。
-- 这不是整个 MiuixReader 的 Kotlin 热更新。需要新原生绑定、读取真实书库或更改阅读功能时，要正常改项目并构建。也不保证任意 Kotlin 代码或任意组件都能解释。
-- 启用试点仅用于该分支的 GitHub Actions（`-PbookshelfPreview=true`）；其余构建不加载该模块。CI 检查两个实际 Kotlin 片段的匹配结果、源码读入边界、Lint 与安装包构建。上传前还会检查 APK 的独立包名及最终合并的权限，确保没有联网或广泛的共享文件读取权限。实际渲染、文本输入、点击回调和手机刷新速度仍要跑真机验收。
+只有共享文件中解释器支持的写法可以这样更新。正式 App 仍然要走 GitHub Actions 构建和安装；完整书架、数据库、阅读器和新组件接法不在这次热预览范围内。

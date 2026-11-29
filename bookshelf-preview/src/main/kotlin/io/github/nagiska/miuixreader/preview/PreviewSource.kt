@@ -8,6 +8,9 @@ import java.nio.charset.CharacterCodingException
 
 internal const val MAX_PREVIEW_SOURCE_BYTES = 16 * 1024
 
+/** One interpreted file, with the unmodified reader source before the preview-only declarations. */
+internal fun bookshelfPreviewSource(readerSource: String, demoSource: String): String = "$readerSource\n\n$demoSource"
+
 /** Read one user-selected, local source document. No filesystem path or extra permission is needed. */
 @Throws(IOException::class)
 internal fun readPreviewSource(input: InputStream): String {
