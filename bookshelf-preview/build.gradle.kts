@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -17,8 +20,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
-
-    sourceSets.getByName("test").resources.srcDir("src/main/assets")
 
     buildFeatures {
         compose = true
@@ -45,6 +46,14 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
     }
+}
+
+// The test must evaluate the exact Kotlin snippets shipped in the APK.
+val previewFixtures = layout.projectDirectory.dir("src/main/assets")
+tasks.withType<Test>().configureEach {
+    inputs.dir(previewFixtures).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("bookshelfPreview.fixturesDir", previewFixtures.asFile.absolutePath)
+    testLogging.exceptionFormat = TestExceptionFormat.FULL
 }
 
 dependencies {

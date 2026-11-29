@@ -1,5 +1,6 @@
 package io.github.nagiska.miuixreader.preview
 
+import java.io.File
 import java.io.IOException
 import ma7moud3ly.fast.compose.interpreter.Interpreter
 import ma7moud3ly.fast.compose.interpreter.Registry
@@ -41,8 +42,12 @@ class ShelfSourceTest {
     }
 
     private fun readFixture(name: String): Interpreter {
-        val source = requireNotNull(javaClass.getResourceAsStream("/$name")) { "Missing test fixture: $name" }
-            .use(::readPreviewSource)
+        val fixturesDir = requireNotNull(System.getProperty("bookshelfPreview.fixturesDir")) {
+            "Missing path to the preview APK's source fixtures"
+        }
+        val fixture = File(fixturesDir, name)
+        require(fixture.isFile) { "Missing test fixture: $fixture" }
+        val source = fixture.inputStream().use(::readPreviewSource)
         val parsed = KotlinParser.parse(source, path = name)
         assertFalse(parsed.diagnostics.joinToString(), parsed.hasErrors)
         return Interpreter(parsed.program, Registry())
