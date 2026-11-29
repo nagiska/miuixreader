@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /** Shared by the compiled bookshelf and the opt-in development preview. */
@@ -24,7 +29,11 @@ internal fun LiveShelfCard(
             ShelfRecentLabel(modifier = Modifier.padding(bottom = 12.dp))
             ShelfCardDetails(title = title, featured = true)
             Spacer(Modifier.height(14.dp))
-            ShelfCardProgress(progress = progress, neverOpened = false)
+            ShelfCardProgress(
+                progress = progress,
+                neverOpened = false,
+                modifier = shelfProgressFill(Modifier, progress),
+            )
         }
     } else {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -35,9 +44,27 @@ internal fun LiveShelfCard(
                     progress = progress,
                     neverOpened = neverOpened,
                     showLabel = false,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = shelfProgressFill(Modifier.align(Alignment.BottomCenter), progress),
                 )
             }
+        }
+    }
+}
+
+private fun shelfProgressFill(modifier: Modifier, progress: Float?): Modifier {
+    if (progress == null) return modifier
+    return modifier.drawWithContent {
+        drawContent()
+        // Match the native indicator's 6 dp bar and minimum rounded fill width.
+        val barHeight = 6.dp.roundToPx().toFloat()
+        if (size.width >= barHeight && size.height >= barHeight) {
+            val fillWidth = barHeight + (size.width - barHeight) * progress
+            drawRoundRect(
+                color = Color(0xFFE53935),
+                topLeft = Offset(0f, size.height - barHeight),
+                size = Size(fillWidth, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2f),
+            )
         }
     }
 }

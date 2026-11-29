@@ -18,6 +18,7 @@ readium = "3.3.0"
 coil = "3.5.0"
 desugar = "2.1.5"
 junit = "4.13.2"
+glasmio = "0.1.4"
 
 [libraries]
 androidx-activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -47,6 +48,7 @@ readium-pdfium = { module = "org.readium.kotlin-toolkit:readium-adapter-pdfium",
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 desugar-jdk = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
+glasmio-ui = { module = "io.github.neoruaa.glasmio:glasmio-ui", version.ref = "glasmio" }
 
 [bundles]
 androidx-lifecycle = ["androidx-lifecycle-runtime", "androidx-lifecycle-viewmodel"]

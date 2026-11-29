@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,8 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -84,6 +81,7 @@ import io.github.nagiska.miuixreader.data.ReaderPreferences
 import io.github.nagiska.miuixreader.data.bookFormat
 import io.github.nagiska.miuixreader.data.overallReadingProgress
 import io.github.nagiska.miuixreader.ui.theme.ReaderTheme
+import io.github.neoruaa.glasmio.core.GlasmioTheme
 import java.util.Locale
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Button
@@ -98,21 +96,16 @@ import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Image
-import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -153,13 +146,17 @@ fun ReaderApp(
             val homeBackdrop = rememberLayerBackdrop()
             Scaffold(containerColor = Color.Transparent) { _ ->
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().layerBackdrop(homeBackdrop)) {
-                        HomeBackground(
-                            path = state.preferences.bookshelfBackgroundPath,
-                            scrim = state.preferences.bookshelfBackgroundScrim,
-                        )
+                    val background: @Composable (Color) -> Unit = { surfaceColor ->
+                        Box(Modifier.fillMaxSize().layerBackdrop(homeBackdrop)) {
+                            HomeBackground(
+                                path = state.preferences.bookshelfBackgroundPath,
+                                scrim = state.preferences.bookshelfBackgroundScrim,
+                                surfaceColor = surfaceColor,
+                            )
+                        }
                     }
                     if (settingsVisible) {
+                        background(MiuixTheme.colorScheme.surface)
                         SettingsScreen(
                             preferences = state.preferences,
                             onLiquidGlassChange = viewModel::setLiquidGlassEnabled,
@@ -176,19 +173,19 @@ fun ReaderApp(
                             onBack = { settingsVisible = false },
                         )
                     } else {
-                        BookshelfScreen(
-                            state = state,
-                            liquidGlassEnabled = state.preferences.liquidGlassEnabled,
-                            backdrop = homeBackdrop,
-                            searchVisible = searchVisible,
-                            onSearchVisibleChange = { searchVisible = it },
-                            onQueryChange = viewModel::setQuery,
-                            onImport = onImport,
-                            onOpen = onOpen,
-                            onDelete = { pendingDelete = it },
-                            onEdit = { pendingEdit = it },
-                            onSettings = { settingsVisible = true },
-                        )
+                        GlasmioBookshelf(preferences = state.preferences, background = background) {
+                            BookshelfScreen(
+                                state = state,
+                                searchVisible = searchVisible,
+                                onSearchVisibleChange = { searchVisible = it },
+                                onQueryChange = viewModel::setQuery,
+                                onImport = onImport,
+                                onOpen = onOpen,
+                                onDelete = { pendingDelete = it },
+                                onEdit = { pendingEdit = it },
+                                onSettings = { settingsVisible = true },
+                            )
+                        }
                     }
                     pendingDelete?.let { book ->
                         top.yukonga.miuix.kmp.overlay.OverlayDialog(
@@ -240,11 +237,12 @@ fun ReaderApp(
 private fun HomeBackground(
     path: String?,
     scrim: Float,
+    surfaceColor: Color,
 ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface),
+            .background(surfaceColor),
     ) {
         if (path != null) {
             AsyncImage(
@@ -265,8 +263,6 @@ private fun HomeBackground(
 @Composable
 private fun BookshelfScreen(
     state: LibraryUiState,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     searchVisible: Boolean,
     onSearchVisibleChange: (Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
@@ -293,97 +289,25 @@ private fun BookshelfScreen(
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 48
         }
     }
-    val headerColor = if (hasBackgroundImage) Color.White else MiuixTheme.colorScheme.onBackground
-    val topGlassColor = homeGlassColor()
+    val emptyStateColor = if (hasBackgroundImage) Color.White else GlasmioTheme.colors.content
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                val shape = RoundedCornerShape(CardDefaults.CornerRadius)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (liquidGlassEnabled) {
-                                Modifier.drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { shape },
-                                    effects = {
-                                        vibrancy()
-                                        blur(18.dp.toPx())
-                                    },
-                                    onDrawSurface = { drawRect(topGlassColor) },
-                                )
-                            } else {
-                                Modifier
-                                    .clip(shape)
-                                    .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.96f))
-                            },
-                        ),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (searchVisible) {
-                            SearchField(
-                                query = state.query,
-                                onQueryChange = onQueryChange,
-                                onClose = {
-                                    onQueryChange("")
-                                    onSearchVisibleChange(false)
-                                },
-                                contentColor = headerColor,
-                                modifier = Modifier.weight(1f).padding(start = 12.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = if (titleCollapsed) Alignment.Center else Alignment.CenterStart,
-                            ) {
-                                Text(
-                                    text = stringResourceCompat(R.string.bookshelf_title),
-                                    color = headerColor,
-                                    fontSize = if (titleCollapsed) 16.sp else 22.sp,
-                                    fontWeight = if (titleCollapsed) FontWeight.Medium else FontWeight.Bold,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                            }
-                            IconButton(onClick = { onSearchVisibleChange(true) }) {
-                                Icon(
-                                    MiuixIcons.Search,
-                                    contentDescription = stringResourceCompat(R.string.search),
-                                    tint = headerColor,
-                                )
-                            }
-                            IconButton(onClick = onImport) {
-                                Icon(
-                                    MiuixIcons.Add,
-                                    contentDescription = stringResourceCompat(R.string.import_books),
-                                    tint = headerColor,
-                                )
-                            }
-                            IconButton(onClick = onSettings) {
-                                Icon(
-                                    MiuixIcons.Settings,
-                                    contentDescription = stringResourceCompat(R.string.settings),
-                                    tint = headerColor,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            GlasmioShelfBar(
+                titleCollapsed = titleCollapsed,
+                searchVisible = searchVisible,
+                query = state.query,
+                onQueryChange = onQueryChange,
+                onSearch = { onSearchVisibleChange(true) },
+                onCloseSearch = {
+                    onQueryChange("")
+                    onSearchVisibleChange(false)
+                },
+                onImport = onImport,
+                onSettings = onSettings,
+            )
         },
     ) { paddingValues ->
         Box(Modifier.fillMaxSize().padding(paddingValues).imePadding()) {
@@ -391,14 +315,14 @@ private fun BookshelfScreen(
                 if (state.query.isBlank()) {
                     EmptyShelf(
                         onImport = onImport,
-                        contentColor = headerColor,
+                        contentColor = emptyStateColor,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 } else {
                     Text(
                         text = stringResourceCompat(R.string.search_empty),
                         modifier = Modifier.align(Alignment.Center),
-                        color = headerColor,
+                        color = emptyStateColor,
                     )
                 }
             } else {
@@ -418,8 +342,6 @@ private fun BookshelfScreen(
                             BookRow(
                                 book = book,
                                 featured = true,
-                                liquidGlassEnabled = liquidGlassEnabled,
-                                backdrop = backdrop,
                                 onClick = { onOpen(book) },
                                 onDelete = { onDelete(book) },
                                 onEdit = { onEdit(book) },
@@ -429,8 +351,6 @@ private fun BookshelfScreen(
                     items(regularBooks, key = { it.id }) { book ->
                         BookRow(
                             book = book,
-                            liquidGlassEnabled = liquidGlassEnabled,
-                            backdrop = backdrop,
                             onClick = { onOpen(book) },
                             onDelete = { onDelete(book) },
                             onEdit = { onEdit(book) },
@@ -486,63 +406,12 @@ private fun EmptyShelf(
 private fun BookRow(
     book: BookEntity,
     featured: Boolean = false,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    if (liquidGlassEnabled) {
-        RealtimeGlassCard(
-            backdrop = backdrop,
-            onClick = onClick,
-        ) {
-            BookRowContent(book = book, featured = featured, onDelete = onDelete, onEdit = onEdit)
-        }
-    } else {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = CardDefaults.CornerRadius,
-            pressFeedbackType = PressFeedbackType.Tilt,
-            showIndication = true,
-            onClick = onClick,
-        ) {
-            BookRowContent(book = book, featured = featured, onDelete = onDelete, onEdit = onEdit)
-        }
-    }
-}
-
-@Composable
-private fun RealtimeGlassCard(
-    backdrop: Backdrop,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val glassColor = homeGlassColor()
-    val cardShape = RoundedCornerShape(CardDefaults.CornerRadius)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = CardDefaults.CornerRadius,
-        colors = CardDefaults.defaultColors(color = Color.Transparent),
-        pressFeedbackType = PressFeedbackType.Tilt,
-        onClick = onClick,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { cardShape },
-                    effects = {
-                        vibrancy()
-                        blur(20.dp.toPx())
-                    },
-                    onDrawSurface = { drawRect(glassColor) },
-                ),
-        ) {
-            content()
-        }
+    GlasmioBookSurface(onClick = onClick) {
+        BookRowContent(book = book, featured = featured, onDelete = onDelete, onEdit = onEdit)
     }
 }
 
@@ -738,7 +607,7 @@ private fun BookRowContent(
 internal fun ShelfRecentLabel(modifier: Modifier = Modifier) {
     Text(
         text = stringResourceCompat(R.string.book_recently_read),
-        color = MiuixTheme.colorScheme.primary,
+        color = GlasmioTheme.colors.accent,
         style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
         modifier = modifier,
     )
@@ -761,6 +630,7 @@ private fun BookRowDetails(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = title,
+                color = GlasmioTheme.colors.content,
                 maxLines = if (featured) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = if (featured) {
@@ -770,10 +640,17 @@ private fun BookRowDetails(
                 },
             )
             if (book.author.isNotBlank()) {
-                Text(book.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MiuixTheme.textStyles.body2)
+                Text(
+                    text = book.author,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = GlasmioTheme.colors.secondaryContent,
+                    style = MiuixTheme.textStyles.body2,
+                )
             }
             Text(
                 text = "${book.bookFormat.label} · ${formatBytes(book.sizeBytes)}",
+                color = GlasmioTheme.colors.secondaryContent,
                 style = MiuixTheme.textStyles.body2,
                 maxLines = if (featured) 1 else Int.MAX_VALUE,
                 overflow = if (featured) TextOverflow.Ellipsis else TextOverflow.Clip,
@@ -784,10 +661,15 @@ private fun BookRowDetails(
                 Icon(
                     MiuixIcons.Edit,
                     contentDescription = stringResourceCompat(R.string.edit_book_info),
+                    tint = GlasmioTheme.colors.secondaryContent,
                 )
             }
             IconButton(onClick = onDelete) {
-                Icon(MiuixIcons.Delete, contentDescription = stringResourceCompat(R.string.delete))
+                Icon(
+                    MiuixIcons.Delete,
+                    contentDescription = stringResourceCompat(R.string.delete),
+                    tint = GlasmioTheme.colors.secondaryContent,
+                )
             }
         }
     }
@@ -807,7 +689,7 @@ private fun BookCover(book: BookEntity, featured: Boolean) {
         )
     } else {
         Box(
-            modifier = coverModifier.background(MiuixTheme.colorScheme.surfaceContainerHigh),
+            modifier = coverModifier.background(GlasmioTheme.colors.elevatedBackground),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -817,10 +699,11 @@ private fun BookCover(book: BookEntity, featured: Boolean) {
                         else -> MiuixIcons.File
                     },
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    tint = GlasmioTheme.colors.secondaryContent,
                 )
                 Text(
                     text = book.bookFormat.label,
+                    color = GlasmioTheme.colors.secondaryContent,
                     style = MiuixTheme.textStyles.body2,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -847,7 +730,7 @@ internal fun ShelfCardProgress(
             Text(
                 text = label,
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = GlasmioTheme.colors.secondaryContent,
             )
         }
         if (progress == null) {
@@ -861,63 +744,6 @@ internal fun ShelfCardProgress(
         } else {
             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth(), height = 6.dp)
         }
-    }
-}
-
-@Composable
-private fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            keyboardController?.hide()
-            focusManager.clearFocus(force = true)
-        }
-    }
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = modifier.focusRequester(focusRequester),
-            colors = TextFieldDefaults.textFieldColors(
-                backgroundColor = Color.Transparent,
-                labelColor = contentColor,
-                borderColor = Color.Transparent,
-            ),
-            cornerRadius = CardDefaults.CornerRadius,
-            label = stringResourceCompat(R.string.search_hint),
-            useLabelAsPlaceholder = true,
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    MiuixIcons.Search,
-                    contentDescription = null,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            },
-            trailingIcon = {
-                IconButton(
-                    onClick = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                        onClose()
-                    },
-                ) {
-                    Icon(MiuixIcons.Close, contentDescription = stringResourceCompat(R.string.close))
-                }
-            },
-        )
     }
 }
 
