@@ -37,11 +37,8 @@ import androidx.compose.ui.unit.sp
 import io.github.nagiska.miuixreader.R
 import io.github.nagiska.miuixreader.data.AppThemeMode
 import io.github.nagiska.miuixreader.data.ReaderPreferences
-import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
-import io.github.neoruaa.glasmio.glass.GlassSurface
-import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -49,9 +46,9 @@ import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 
-/** Limits the theme and the sampled glass layer to the bookshelf, not settings or the reader. */
+/** Only the wallpaper is sampled; every card, bar and modal stays in the overlay layer. */
 @Composable
-internal fun GlasmioBookshelf(
+internal fun GlasmioLibrarySurfaces(
     preferences: ReaderPreferences,
     background: @Composable (Color) -> Unit,
     content: @Composable () -> Unit,
@@ -61,19 +58,21 @@ internal fun GlasmioBookshelf(
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true
     }
-    GlasmioTheme(
+    ReaderGlasmioTheme(
         isDark = dark,
-        appearance = GlassAppearance(
-            liquidGlassEnabled = preferences.liquidGlassEnabled,
-            reduceTransparency = !preferences.liquidGlassEnabled,
-            adaptiveColorScheme = preferences.liquidGlassEnabled && preferences.bookshelfBackgroundPath != null,
-        ),
+        liquidGlassEnabled = preferences.liquidGlassEnabled,
+        adaptiveColorScheme = preferences.bookshelfBackgroundPath != null,
     ) {
-        GlasmioBackdropHost(
-            modifier = Modifier.fillMaxSize(),
-            sampledContent = { background(GlasmioTheme.colors.groupedBackground) },
-            overlayContent = { content() },
-        )
+        val baseColor = GlasmioTheme.colors.groupedBackground
+        if (preferences.bookshelfBackgroundPath == null) {
+            GlasmioBackdropHost(sampledColor = baseColor, modifier = Modifier.fillMaxSize()) { content() }
+        } else {
+            GlasmioBackdropHost(
+                modifier = Modifier.fillMaxSize(),
+                sampledContent = { background(baseColor) },
+                overlayContent = { content() },
+            )
+        }
     }
 }
 
@@ -98,11 +97,7 @@ internal fun GlasmioShelfBar(
         if (searchVisible) {
             ShelfSearchField(query, onQueryChange, onCloseSearch)
         } else {
-            GlassSurface(
-                modifier = Modifier.fillMaxSize(),
-                shape = GlasmioTheme.shapes.medium,
-                navigationSurfaceAlphaMultiplier = 1.25f * LocalLiquidGlassOpacity.current,
-            ) {
+            ReaderGlassPanel(Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(end = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -165,20 +160,5 @@ private fun ShelfSearchField(query: String, onQueryChange: (String) -> Unit, onC
             keyboard?.hide()
             focus.clearFocus(force = true)
         }
-    }
-}
-
-@Composable
-internal fun GlasmioBookSurface(onClick: () -> Unit, content: @Composable () -> Unit) {
-    if (GlasmioTheme.appearance.reduceTransparency) {
-        GlasmioCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) { content() }
-    } else {
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = GlasmioTheme.shapes.medium,
-            navigationSurfaceAlphaMultiplier = 1.25f * LocalLiquidGlassOpacity.current,
-            contentAlignment = Alignment.TopStart,
-            onClick = onClick,
-        ) { content() }
     }
 }

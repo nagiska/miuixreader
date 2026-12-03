@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MiuixReader Glasmio</string>
+    <string name="app_name">MiuixReader Glasmio UI</string>
     <string name="reader_dev_preview_title">书架实时预览</string>
     <string name="reader_dev_preview_summary">用本开发版的书和进度预览书卡样式。请选择你正在开发的共用 Kotlin 源码。</string>
     <string name="reader_dev_preview_pick">选择共享源码</string>

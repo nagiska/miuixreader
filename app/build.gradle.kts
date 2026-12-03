@@ -64,7 +64,7 @@ val packageLiveShelfCardSource = if (readerDevPreview) {
 
 android {
     namespace = "io.github.nagiska.miuixreader"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "io.github.nagiska.miuixreader"
@@ -89,7 +89,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio" else ".debug"
+            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio.surfaces" else ".debug"
             versionNameSuffix = if (readerDevPreview) "-dev-preview" else "-debug"
             if (hasCiSigning && !readerDevPreview) signingConfig = signingConfigs.getByName("ci")
         }
@@ -181,7 +181,6 @@ dependencies {
 
     implementation(libs.bundles.miuix)
     implementation(libs.glasmio.ui)
-    implementation(libs.backdrop)
     implementation(libs.bundles.readium)
     implementation(libs.coil.compose)
 

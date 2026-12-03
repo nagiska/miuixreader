@@ -13,12 +13,11 @@ room = "2.8.4"
 coroutines = "1.11.0"
 
 miuix = "0.9.3"
-backdrop = "2.0.0"
 readium = "3.3.0"
 coil = "3.5.0"
 desugar = "2.1.5"
 junit = "4.13.2"
-glasmio = "0.1.4"
+glasmio = "0.1.6"
 
 [libraries]
 androidx-activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -38,7 +37,6 @@ miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "m
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
 
-backdrop = { module = "io.github.kyant0:backdrop-android", version.ref = "backdrop" }
 
 readium-shared = { module = "org.readium.kotlin-toolkit:readium-shared", version.ref = "readium" }
 readium-streamer = { module = "org.readium.kotlin-toolkit:readium-streamer", version.ref = "readium" }

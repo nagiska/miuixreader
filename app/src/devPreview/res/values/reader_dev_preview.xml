@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MiuixReader Glasmio</string>
+    <string name="app_name">MiuixReader Glasmio UI</string>
     <string name="reader_dev_preview_title">Live bookshelf preview</string>
     <string name="reader_dev_preview_summary">Preview book card layout with the books and progress in this app. Only select the shared Kotlin source you are developing.</string>
     <string name="reader_dev_preview_pick">Select shared source</string>

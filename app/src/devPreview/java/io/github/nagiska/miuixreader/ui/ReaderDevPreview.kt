@@ -34,7 +34,6 @@ import ma7moud3ly.fast.compose.ui.ComposeCode
 import ma7moud3ly.fast.compose.ui.FastComposeContent
 import ma7moud3ly.fast.compose.ui.rememberBasicRegistry
 import ma7moud3ly.fast.compose.ui.rememberComposeCode
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -123,7 +122,7 @@ private class ReaderDevPreviewImpl(
     @Composable
     override fun Controls() {
         SmallTitle(text = stringResourceCompat(R.string.reader_dev_preview_title))
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        ReaderGlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResourceCompat(R.string.reader_dev_preview_summary), style = MiuixTheme.textStyles.body2)
                 val statusText = if (status == R.string.reader_dev_preview_active) {

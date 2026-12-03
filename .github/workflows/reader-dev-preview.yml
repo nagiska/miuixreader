@@ -1,8 +1,8 @@
-name: Reader Glasmio Preview
+name: Reader Glasmio Surfaces
 
 on:
   push:
-    branches: [prototype/reader-glasmio-bookshelf]
+    branches: [prototype/reader-glasmio-all-surfaces]
 
 permissions:
   contents: read
@@ -26,10 +26,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android API 37
+      - name: Install Android API 37.1
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Restore Gradle cache
         uses: actions/cache@v6
@@ -39,6 +39,16 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
+
+      - name: Reject legacy card and backdrop imports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          legacy = ('import com.kyant.backdrop.', 'import top.yukonga.miuix.kmp.basic.Card\n', 'import top.yukonga.miuix.kmp.basic.CardDefaults\n')
+          bad = [str(p) for p in Path('app/src').rglob('*.kt') if any(t in p.read_text() for t in legacy)]
+          if bad:
+              raise SystemExit('Legacy card/backdrop imports: ' + ', '.join(bad))
+          PY
 
       - name: Verify ordinary builds and preserve baselines
         run: |
@@ -63,8 +73,8 @@ jobs:
 
           ./gradlew :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt"
           ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"
-          if grep -F 'io.github.fast-compose:fast-compose' "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt" "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"; then
-            echo "Preview interpreter leaked into an ordinary runtime dependency graph" >&2
+          if grep -E 'io\.github\.fast-compose:fast-compose|io\.github\.kyant0:backdrop(-android)?([ :]|$)' "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt" "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"; then
+            echo "Preview interpreter or legacy renderer leaked into an ordinary runtime dependency graph" >&2
             exit 1
           fi
 
@@ -74,7 +84,7 @@ jobs:
           ./gradlew -PreaderDevPreview=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
           preview_apk=app/build/outputs/apk/debug/app-debug.apk
           aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
-          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio"
+          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.surfaces"
           unzip -p "$preview_apk" assets/LiveShelfCard.kt | cmp - app/src/main/kotlin/io/github/nagiska/miuixreader/ui/LiveShelfCard.kt
           entries="$(unzip -Z1 "$preview_apk")"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
@@ -93,7 +103,11 @@ jobs:
 
           ./gradlew -PreaderDevPreview=true :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
           grep -F 'io.github.fast-compose:fast-compose:0.3.0' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
-          grep -F 'io.github.neoruaa.glasmio:glasmio-ui:0.1.4' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
+          grep -F 'io.github.neoruaa.glasmio:glasmio-ui:0.1.6' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
+          if grep -E 'io\.github\.kyant0:backdrop(-android)?([ :]|$)' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"; then
+            echo "Legacy backdrop dependency is still present in the preview" >&2
+            exit 1
+          fi
 
           normal_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/normal-permissions.txt"
           preview_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/preview-permissions.txt"
@@ -103,7 +117,7 @@ jobs:
             | sort -u > "$normal_permissions"
           "$aapt2" dump permissions "$preview_apk" \
             | sed -n "/^[[:space:]]*uses-permission/p" \
-            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio/<APP_ID>/g' \
+            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.surfaces/<APP_ID>/g' \
             | sort -u > "$preview_permissions"
           test -s "$normal_permissions"
           diff -u "$normal_permissions" "$preview_permissions"
@@ -125,7 +139,7 @@ jobs:
       - name: Upload opt-in preview APK
         uses: actions/upload-artifact@v7
         with:
-          name: reader-glasmio-preview-debug
+          name: reader-glasmio-surfaces-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

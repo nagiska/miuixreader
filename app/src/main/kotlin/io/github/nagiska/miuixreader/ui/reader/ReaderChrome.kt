@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -89,10 +90,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
 import io.github.nagiska.miuixreader.R
 import io.github.nagiska.miuixreader.data.BookmarkEntity
 import io.github.nagiska.miuixreader.data.MIN_FONT_SCALE
@@ -104,7 +101,15 @@ import io.github.nagiska.miuixreader.data.ReaderFontFamily
 import io.github.nagiska.miuixreader.data.ReaderPreferences
 import io.github.nagiska.miuixreader.data.contrastTextColor
 import io.github.nagiska.miuixreader.ui.LocalLiquidGlassOpacity
+import io.github.nagiska.miuixreader.ui.ReaderGlassCard
+import io.github.nagiska.miuixreader.ui.ReaderGlassPanel
+import io.github.nagiska.miuixreader.ui.ReaderGlasmioTheme
+import io.github.nagiska.miuixreader.ui.readerSheetShape
 import io.github.nagiska.miuixreader.ui.stringResourceCompat
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.nagiska.miuixreader.tts.NarrationPhase
 import io.github.nagiska.miuixreader.tts.NarrationPlaybackState
 import kotlinx.coroutines.CancellationException
@@ -116,8 +121,6 @@ import kotlin.math.roundToInt
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import top.yukonga.miuix.kmp.anim.folmeSpring
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Icon
@@ -146,7 +149,6 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Stable
 class ReaderChromeState {
@@ -422,140 +424,131 @@ fun ReaderChrome(
     CompositionLocalProvider(
         LocalLiquidGlassOpacity provides preferences.liquidGlassOpacity,
     ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { _ ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(dismissModifier),
-            ) {
-            ReaderTopBar(
-                visibility = topVisibility,
-                title = title,
-                preferences = preferences,
-                supportsTypography = supportsTypography,
-                backdrop = backdrop,
-                onBack = onBack,
-                onTypography = { chrome.open(ReaderPanel.TYPOGRAPHY) },
-                onBackground = { chrome.open(ReaderPanel.BACKGROUND) },
-                onToc = { chrome.open(ReaderPanel.TABLE_OF_CONTENTS) },
-                tocAvailable = tableOfContents.isNotEmpty(),
-                onSearch = { chrome.open(ReaderPanel.SEARCH) },
-                searchAvailable = searchAvailable,
-                onNarration = { chrome.open(ReaderPanel.NARRATION) },
-                narrationAvailable = narrationAvailable,
-                colors = chromeColors,
-                backProgress = animatedChromeProgress,
-                modifier = Modifier.onGloballyPositioned {
-                    topBarBottom = it.positionInWindow().y + it.size.height.toFloat()
-                },
-            )
-            ReaderBottomBar(
-                visibility = bottomVisibility,
-                label = progress.value,
-                backdrop = backdrop,
-                liquidGlassEnabled = preferences.liquidGlassEnabled,
-                onClick = { chrome.open(ReaderPanel.PROGRESS) },
-                onOpenBookmarks = { chrome.open(ReaderPanel.BOOKMARKS) },
-                onToggleBookmark = onToggleBookmark,
-                bookmarked = bookmarked,
-                narrationAvailable = narrationAvailable,
-                narrationPhase = narrationState.phase,
-                onNarrationToggle = onNarrationToggle,
-                colors = chromeColors,
-                backProgress = animatedChromeProgress,
-                modifier = Modifier.onGloballyPositioned {
-                    bottomBarTop = it.positionInWindow().y
-                },
-            )
-        }
-        ReaderTypographySheet(
-            show = chrome.panel == ReaderPanel.TYPOGRAPHY,
-            preferences = preferences,
-            backdrop = backdrop,
-            onDismiss = chrome::closePanel,
-            colors = chromeColors,
-            backProgress = panelProgress(ReaderPanel.TYPOGRAPHY),
-            onFontFamilyChange = onFontFamilyChange,
-            onFontScaleChange = onFontScaleChange,
-            onFontWeightChange = onFontWeightChange,
-        )
-        ReaderBackgroundSheet(
-            show = chrome.panel == ReaderPanel.BACKGROUND,
-            preferences = preferences,
-            backdrop = backdrop,
-            imagePath = readerImagePath,
-            imageScrim = readerImageScrim,
-            colors = chromeColors,
-            readerBackground = readerBackground,
-            onDismiss = chrome::closePanel,
-            backProgress = panelProgress(ReaderPanel.BACKGROUND),
-            onFollowTheme = onBackgroundFollowTheme,
-            onColorChange = onBackgroundColorChange,
-            onUseImage = onBackgroundImage,
-            onScrimChange = onBackgroundScrimChange,
-            onImport = onImportBackground,
-            onClearImage = onClearBackground,
-        )
-        ReaderNarrationSheet(
-            show = chrome.panel == ReaderPanel.NARRATION,
+        ReaderGlasmioTheme(
+            isDark = chromeColors.background.luminance() < 0.5f,
             liquidGlassEnabled = preferences.liquidGlassEnabled,
-            state = narrationState,
-            backdrop = backdrop,
-            colors = chromeColors,
-            onDismiss = chrome::closePanel,
-            backProgress = panelProgress(ReaderPanel.NARRATION),
-            onToggle = onNarrationToggle,
-            onStop = onNarrationStop,
-        )
-        ReaderProgressSheet(
-            show = chrome.panel == ReaderPanel.PROGRESS,
-            fraction = progress.fraction,
-            page = progress.page,
-            totalPages = progress.totalPages,
-            liquidGlassEnabled = preferences.liquidGlassEnabled,
-            backdrop = backdrop,
-            onDismiss = chrome::closePanel,
-            colors = chromeColors,
-            onSeekPage = onSeekPage,
-            onSeekFraction = onSeekFraction,
-            backProgress = panelProgress(ReaderPanel.PROGRESS),
-        )
-        ReaderTocSheet(
-            show = chrome.panel == ReaderPanel.TABLE_OF_CONTENTS,
-            toc = tableOfContents,
-            liquidGlassEnabled = preferences.liquidGlassEnabled,
-            backdrop = backdrop,
-            onDismiss = chrome::closePanel,
-            colors = chromeColors,
-            onTocClick = onTocClick,
-            backProgress = panelProgress(ReaderPanel.TABLE_OF_CONTENTS),
-        )
-        ReaderSearchSheet(
-            show = chrome.panel == ReaderPanel.SEARCH,
-            results = searchResults,
-            searching = searching,
-            liquidGlassEnabled = preferences.liquidGlassEnabled,
-            backdrop = backdrop,
-            onDismiss = chrome::closePanel,
-            colors = chromeColors,
-            onQueryChange = onSearchQuery,
-            onResultClick = onSearchResultClick,
-            backProgress = panelProgress(ReaderPanel.SEARCH),
-        )
-            ReaderBookmarkSheet(
-                show = chrome.panel == ReaderPanel.BOOKMARKS,
-                bookmarks = bookmarks,
-                liquidGlassEnabled = preferences.liquidGlassEnabled,
-                backdrop = backdrop,
-                onDismiss = chrome::closePanel,
-                colors = chromeColors,
-                onBookmarkClick = onBookmarkClick,
-                onBookmarkDelete = onBookmarkDelete,
-                backProgress = panelProgress(ReaderPanel.BOOKMARKS),
-            )
+        ) {
+            GlasmioBackdropProvider(backdrop) {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .then(dismissModifier),
+                    ) {
+                        ReaderTopBar(
+                            visibility = topVisibility,
+                            title = title,
+                            supportsTypography = supportsTypography,
+                            onBack = onBack,
+                            onTypography = { chrome.open(ReaderPanel.TYPOGRAPHY) },
+                            onBackground = { chrome.open(ReaderPanel.BACKGROUND) },
+                            onToc = { chrome.open(ReaderPanel.TABLE_OF_CONTENTS) },
+                            tocAvailable = tableOfContents.isNotEmpty(),
+                            onSearch = { chrome.open(ReaderPanel.SEARCH) },
+                            searchAvailable = searchAvailable,
+                            onNarration = { chrome.open(ReaderPanel.NARRATION) },
+                            narrationAvailable = narrationAvailable,
+                            colors = chromeColors,
+                            backProgress = animatedChromeProgress,
+                            modifier = Modifier.onGloballyPositioned {
+                                topBarBottom = it.positionInWindow().y + it.size.height.toFloat()
+                            },
+                        )
+                        ReaderBottomBar(
+                            visibility = bottomVisibility,
+                            label = progress.value,
+                            onClick = { chrome.open(ReaderPanel.PROGRESS) },
+                            onOpenBookmarks = { chrome.open(ReaderPanel.BOOKMARKS) },
+                            onToggleBookmark = onToggleBookmark,
+                            bookmarked = bookmarked,
+                            narrationAvailable = narrationAvailable,
+                            narrationPhase = narrationState.phase,
+                            onNarrationToggle = onNarrationToggle,
+                            colors = chromeColors,
+                            backProgress = animatedChromeProgress,
+                            modifier = Modifier.onGloballyPositioned {
+                                bottomBarTop = it.positionInWindow().y
+                            },
+                        )
+                    }
+                    ReaderTypographySheet(
+                        show = chrome.panel == ReaderPanel.TYPOGRAPHY,
+                        preferences = preferences,
+                        onDismiss = chrome::closePanel,
+                        colors = chromeColors,
+                        backProgress = panelProgress(ReaderPanel.TYPOGRAPHY),
+                        onFontFamilyChange = onFontFamilyChange,
+                        onFontScaleChange = onFontScaleChange,
+                        onFontWeightChange = onFontWeightChange,
+                    )
+                    ReaderBackgroundSheet(
+                        show = chrome.panel == ReaderPanel.BACKGROUND,
+                        preferences = preferences,
+                        imagePath = readerImagePath,
+                        imageScrim = readerImageScrim,
+                        colors = chromeColors,
+                        readerBackground = readerBackground,
+                        onDismiss = chrome::closePanel,
+                        backProgress = panelProgress(ReaderPanel.BACKGROUND),
+                        onFollowTheme = onBackgroundFollowTheme,
+                        onColorChange = onBackgroundColorChange,
+                        onUseImage = onBackgroundImage,
+                        onScrimChange = onBackgroundScrimChange,
+                        onImport = onImportBackground,
+                        onClearImage = onClearBackground,
+                    )
+                    ReaderNarrationSheet(
+                        show = chrome.panel == ReaderPanel.NARRATION,
+                        state = narrationState,
+                        colors = chromeColors,
+                        onDismiss = chrome::closePanel,
+                        backProgress = panelProgress(ReaderPanel.NARRATION),
+                        onToggle = onNarrationToggle,
+                        onStop = onNarrationStop,
+                    )
+                    ReaderProgressSheet(
+                        show = chrome.panel == ReaderPanel.PROGRESS,
+                        fraction = progress.fraction,
+                        page = progress.page,
+                        totalPages = progress.totalPages,
+                        onDismiss = chrome::closePanel,
+                        colors = chromeColors,
+                        onSeekPage = onSeekPage,
+                        onSeekFraction = onSeekFraction,
+                        backProgress = panelProgress(ReaderPanel.PROGRESS),
+                    )
+                    ReaderTocSheet(
+                        show = chrome.panel == ReaderPanel.TABLE_OF_CONTENTS,
+                        toc = tableOfContents,
+                        onDismiss = chrome::closePanel,
+                        colors = chromeColors,
+                        onTocClick = onTocClick,
+                        backProgress = panelProgress(ReaderPanel.TABLE_OF_CONTENTS),
+                    )
+                    ReaderSearchSheet(
+                        show = chrome.panel == ReaderPanel.SEARCH,
+                        results = searchResults,
+                        searching = searching,
+                        onDismiss = chrome::closePanel,
+                        colors = chromeColors,
+                        onQueryChange = onSearchQuery,
+                        onResultClick = onSearchResultClick,
+                        backProgress = panelProgress(ReaderPanel.SEARCH),
+                    )
+                    ReaderBookmarkSheet(
+                        show = chrome.panel == ReaderPanel.BOOKMARKS,
+                        bookmarks = bookmarks,
+                        onDismiss = chrome::closePanel,
+                        colors = chromeColors,
+                        onBookmarkClick = onBookmarkClick,
+                        onBookmarkDelete = onBookmarkDelete,
+                        backProgress = panelProgress(ReaderPanel.BOOKMARKS),
+                    )
+                }
+            }
         }
     }
 }
@@ -564,9 +557,7 @@ fun ReaderChrome(
 private fun ReaderTopBar(
     visibility: MutableTransitionState<Boolean>,
     title: String,
-    preferences: ReaderPreferences,
     supportsTypography: Boolean,
-    backdrop: Backdrop,
     onBack: () -> Unit,
     onTypography: () -> Unit,
     onBackground: () -> Unit,
@@ -580,7 +571,6 @@ private fun ReaderTopBar(
     backProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val glassColor = readerGlassColor()
     val typographyDescription = stringResourceCompat(R.string.typography)
     AnimatedVisibility(
         visibleState = visibility,
@@ -590,105 +580,90 @@ private fun ReaderTopBar(
     ) {
         MiuixTheme(colors = colors) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-                val shape = RoundedCornerShape(CardDefaults.CornerRadius)
                 Box(
                     modifier = modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
+                    ReaderGlassPanel(
+                        modifier = Modifier.fillMaxWidth()
                             .height(52.dp)
-                            .graphicsLayer { translationY = -backProgress * size.height }
-                            .then(
-                                readerGlassModifier(
-                                    preferences.liquidGlassEnabled,
-                                    backdrop,
-                                    glassColor,
-                                    shape,
-                                ),
-                            )
-                            .then(
-                                if (!preferences.liquidGlassEnabled) {
-                                    Modifier.clip(shape).background(
-                                        MiuixTheme.colorScheme.surface.copy(alpha = 0.96f),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .graphicsLayer { translationY = -backProgress * size.height },
+                        frostRadius = 20.dp,
                     ) {
-                        IconButton(onClick = onBack) {
-                            Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back))
-                        }
-                        BoxWithConstraints(
-                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.CenterStart,
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val titleUnits = remember(title) {
-                                title.sumOf { character ->
-                                    if (character.code > 0xFF) 1.0 else 0.56
-                                }.toFloat().coerceAtLeast(1f)
+                            IconButton(onClick = onBack) {
+                                Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back))
                             }
-                            val density = LocalDensity.current.density
-                            val fontScale = LocalDensity.current.fontScale
-                            val fittedSize = (maxWidth.value / (titleUnits * density * fontScale))
-                                .coerceIn(10f, 17f).sp
-                            Text(
-                                text = title,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MiuixTheme.textStyles.title3.copy(
-                                    fontSize = fittedSize,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            )
-                        }
-                        if (tocAvailable) {
-                            IconButton(onClick = onToc) {
-                                Icon(
-                                    MiuixIcons.ListView,
-                                    contentDescription = stringResourceCompat(R.string.table_of_contents),
-                                )
-                            }
-                        }
-                        if (searchAvailable) {
-                            IconButton(onClick = onSearch) {
-                                Icon(
-                                    MiuixIcons.Search,
-                                    contentDescription = stringResourceCompat(R.string.search_in_book),
-                                )
-                            }
-                        }
-                        if (narrationAvailable) {
-                            IconButton(onClick = onNarration) {
-                                Icon(
-                                    MiuixIcons.VolumeUp,
-                                    contentDescription = stringResourceCompat(R.string.narration),
-                                )
-                            }
-                        }
-                        if (supportsTypography) {
-                            IconButton(onClick = onTypography) {
+                            BoxWithConstraints(
+                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                val titleUnits = remember(title) {
+                                    title.sumOf { character ->
+                                        if (character.code > 0xFF) 1.0 else 0.56
+                                    }.toFloat().coerceAtLeast(1f)
+                                }
+                                val density = LocalDensity.current.density
+                                val fontScale = LocalDensity.current.fontScale
+                                val fittedSize = (maxWidth.value / (titleUnits * density * fontScale))
+                                    .coerceIn(10f, 17f).sp
                                 Text(
-                                    text = "Aa",
-                                    modifier = Modifier.semantics {
-                                        contentDescription = typographyDescription
-                                    },
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MiuixTheme.colorScheme.onSurface,
+                                    text = title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MiuixTheme.textStyles.title3.copy(
+                                        fontSize = fittedSize,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
                                 )
                             }
-                            IconButton(onClick = onBackground) {
-                                Icon(
-                                    MiuixIcons.Background,
-                                    contentDescription = stringResourceCompat(R.string.reader_background),
-                                )
+                            if (tocAvailable) {
+                                IconButton(onClick = onToc) {
+                                    Icon(
+                                        MiuixIcons.ListView,
+                                        contentDescription = stringResourceCompat(R.string.table_of_contents),
+                                    )
+                                }
+                            }
+                            if (searchAvailable) {
+                                IconButton(onClick = onSearch) {
+                                    Icon(
+                                        MiuixIcons.Search,
+                                        contentDescription = stringResourceCompat(R.string.search_in_book),
+                                    )
+                                }
+                            }
+                            if (narrationAvailable) {
+                                IconButton(onClick = onNarration) {
+                                    Icon(
+                                        MiuixIcons.VolumeUp,
+                                        contentDescription = stringResourceCompat(R.string.narration),
+                                    )
+                                }
+                            }
+                            if (supportsTypography) {
+                                IconButton(onClick = onTypography) {
+                                    Text(
+                                        text = "Aa",
+                                        modifier = Modifier.semantics {
+                                            contentDescription = typographyDescription
+                                        },
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(onClick = onBackground) {
+                                    Icon(
+                                        MiuixIcons.Background,
+                                        contentDescription = stringResourceCompat(R.string.reader_background),
+                                    )
+                                }
                             }
                         }
                     }
@@ -702,8 +677,6 @@ private fun ReaderTopBar(
 private fun ReaderBottomBar(
     visibility: MutableTransitionState<Boolean>,
     label: String,
-    backdrop: Backdrop,
-    liquidGlassEnabled: Boolean,
     colors: Colors,
     onClick: (() -> Unit)? = null,
     onOpenBookmarks: () -> Unit = {},
@@ -715,7 +688,6 @@ private fun ReaderBottomBar(
     backProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val glassColor = readerGlassColor()
     AnimatedVisibility(
         visibleState = visibility,
         modifier = Modifier.fillMaxSize(),
@@ -731,25 +703,11 @@ private fun ReaderBottomBar(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Card(
+                    ReaderGlassPanel(
+                        modifier = modifier.fillMaxWidth()
+                            .graphicsLayer { translationY = backProgress * size.height },
+                        frostRadius = 20.dp,
                         onClick = onClick,
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .graphicsLayer { translationY = backProgress * size.height }
-                            .then(
-                                readerGlassModifier(
-                                    liquidGlassEnabled,
-                                    backdrop,
-                                    glassColor,
-                                    RoundedCornerShape(CardDefaults.CornerRadius),
-                                ),
-                            ),
-                        colors = if (liquidGlassEnabled) {
-                            CardDefaults.defaultColors(color = Color.Transparent)
-                        } else {
-                            CardDefaults.defaultColors()
-                        },
-                        cornerRadius = CardDefaults.CornerRadius,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
@@ -803,8 +761,6 @@ private fun ReaderBottomBar(
 private fun ReaderGlassSheet(
     show: Boolean,
     title: String,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     backProgress: Float = 0f,
@@ -814,11 +770,6 @@ private fun ReaderGlassSheet(
     var sheetHeight by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 120.dp.toPx() }
-    val glassColor = readerGlassColor()
-    val panelGlassColor = glassColor.copy(
-        alpha = (glassColor.alpha + 0.08f * LocalLiquidGlassOpacity.current).coerceAtMost(0.45f),
-    )
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
     LaunchedEffect(show) {
         if (show) offsetY = 0f
@@ -878,63 +829,52 @@ private fun ReaderGlassSheet(
                             )
                             .graphicsLayer { translationY = offsetY + backProgress * sheetHeight },
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onSizeChanged { sheetHeight = it.height }
-                                .then(
-                                    if (liquidGlassEnabled) {
-                                        readerGlassModifier(
-                                            preferencesEnabled = true,
-                                            backdrop = backdrop,
-                                            color = panelGlassColor,
-                                            shape = sheetShape,
-                                        )
-                                    } else {
-                                        Modifier.clip(sheetShape).background(MiuixTheme.colorScheme.background)
-                                    },
-                                )
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        ReaderGlassPanel(
+                            modifier = Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height },
+                            shape = readerSheetShape(),
+                            frostRadius = 24.dp,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(28.dp)
-                                    .pointerInput(show) {
-                                        detectVerticalDragGestures(
-                                            onVerticalDrag = { change, dragAmount ->
-                                                change.consume()
-                                                offsetY = (offsetY + dragAmount).coerceAtLeast(0f)
-                                            },
-                                            onDragEnd = {
-                                                if (offsetY > dismissThreshold) {
-                                                    onDismiss()
-                                                } else {
-                                                    offsetY = 0f
-                                                }
-                                            },
-                                            onDragCancel = {
-                                                offsetY = 0f
-                                            },
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                                 Box(
                                     modifier = Modifier
-                                        .width(45.dp)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)),
+                                        .fillMaxWidth()
+                                        .height(28.dp)
+                                        .pointerInput(show) {
+                                            detectVerticalDragGestures(
+                                                onVerticalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    offsetY = (offsetY + dragAmount).coerceAtLeast(0f)
+                                                },
+                                                onDragEnd = {
+                                                    if (offsetY > dismissThreshold) {
+                                                        onDismiss()
+                                                    } else {
+                                                        offsetY = 0f
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    offsetY = 0f
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(45.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)),
+                                    )
+                                }
+                                Text(
+                                    text = title,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                    textAlign = TextAlign.Center,
                                 )
+                                content()
                             }
-                            Text(
-                                text = title,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                textAlign = TextAlign.Center,
-                            )
-                            content()
                         }
                     }
                 }
@@ -947,7 +887,6 @@ private fun ReaderGlassSheet(
 private fun ReaderTypographySheet(
     show: Boolean,
     preferences: ReaderPreferences,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     backProgress: Float = 0f,
@@ -959,8 +898,6 @@ private fun ReaderTypographySheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.typography),
-        liquidGlassEnabled = preferences.liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1015,7 +952,6 @@ private fun ReaderTypographySheet(
 private fun ReaderBackgroundSheet(
     show: Boolean,
     preferences: ReaderPreferences,
-    backdrop: Backdrop,
     imagePath: String?,
     imageScrim: Float,
     colors: Colors,
@@ -1036,8 +972,6 @@ private fun ReaderBackgroundSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.reader_background),
-        liquidGlassEnabled = preferences.liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1113,18 +1047,11 @@ private fun ReaderBackgroundSheet(
             if (imagePath != null) {
                 val imageSelected = preferences.readerBackgroundMode == ReaderBackgroundMode.IMAGE
                 val imageDescription = stringResourceCompat(R.string.use_imported_background)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            contentDescription = imageDescription
-                            selected = imageSelected
-                        },
-                    colors = CardDefaults.defaultColors(color = Color.Transparent),
-                    cornerRadius = CardDefaults.CornerRadius,
-                    pressFeedbackType = PressFeedbackType.Tilt,
-                    showIndication = true,
-                    holdDownState = imageSelected,
+                ReaderGlassCard(
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = imageDescription
+                        selected = imageSelected
+                    },
                     onClick = onUseImage,
                 ) {
                     Box(
@@ -1165,9 +1092,7 @@ private fun ReaderBackgroundSheet(
 @Composable
 private fun ReaderNarrationSheet(
     show: Boolean,
-    liquidGlassEnabled: Boolean,
     state: NarrationPlaybackState,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     onToggle: () -> Unit,
@@ -1177,8 +1102,6 @@ private fun ReaderNarrationSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.narration),
-        liquidGlassEnabled = liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1266,8 +1189,6 @@ private fun ReaderProgressSheet(
     fraction: Float,
     page: Int,
     totalPages: Int,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     onSeekPage: (Int) -> Unit,
@@ -1294,8 +1215,6 @@ private fun ReaderProgressSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.reader_progress),
-        liquidGlassEnabled = liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1340,8 +1259,6 @@ private fun ReaderProgressSheet(
 private fun ReaderTocSheet(
     show: Boolean,
     toc: List<Link>,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     onTocClick: (Link) -> Unit,
@@ -1351,8 +1268,6 @@ private fun ReaderTocSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.table_of_contents),
-        liquidGlassEnabled = liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1391,8 +1306,6 @@ private fun ReaderSearchSheet(
     show: Boolean,
     results: List<ReaderSearchResult>,
     searching: Boolean,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     onQueryChange: (String) -> Unit,
@@ -1432,8 +1345,6 @@ private fun ReaderSearchSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.search_in_book),
-        liquidGlassEnabled = liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = dismissSearch,
         backProgress = backProgress,
@@ -1501,8 +1412,6 @@ private fun ReaderSearchSheet(
 private fun ReaderBookmarkSheet(
     show: Boolean,
     bookmarks: List<BookmarkEntity>,
-    liquidGlassEnabled: Boolean,
-    backdrop: Backdrop,
     colors: Colors,
     onDismiss: () -> Unit,
     onBookmarkClick: (BookmarkEntity) -> Unit,
@@ -1513,8 +1422,6 @@ private fun ReaderBookmarkSheet(
     ReaderGlassSheet(
         show = show,
         title = stringResourceCompat(R.string.bookmarks),
-        liquidGlassEnabled = liquidGlassEnabled,
-        backdrop = backdrop,
         colors = colors,
         onDismiss = onDismiss,
         backProgress = backProgress,
@@ -1574,27 +1481,28 @@ private fun BackgroundSwatch(
     showLetter: Boolean,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .size(48.dp)
-            .semantics {
-                contentDescription = label
-                this.selected = selected
-            },
-        colors = CardDefaults.defaultColors(color = color),
-        cornerRadius = CardDefaults.CornerRadius,
-        pressFeedbackType = PressFeedbackType.Sink,
-        showIndication = true,
-        holdDownState = selected,
+    // A color picker must show the actual color, not a tint derived from the current page.
+    GlasmioCard(
+        modifier = Modifier.size(48.dp).semantics {
+            contentDescription = label
+            this.selected = selected
+        },
         onClick = onClick,
     ) {
-        if (showLetter) {
-            Text(
-                text = "A",
-                modifier = Modifier.padding(12.dp),
-                color = contrastTextColor(color.toArgb()).let(::Color),
-                fontWeight = FontWeight.Bold,
-            )
+        Box(
+            modifier = Modifier.fillMaxSize().background(color).then(
+                if (selected) Modifier.border(2.dp, GlasmioTheme.colors.accent, GlasmioTheme.shapes.medium)
+                else Modifier,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (showLetter) {
+                Text(
+                    text = "A",
+                    color = contrastTextColor(color.toArgb()).let(::Color),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -1604,32 +1512,6 @@ private fun readerEnter(offset: (Int) -> Int): EnterTransition =
 
 private fun readerExit(offset: (Int) -> Int): ExitTransition =
     slideOutVertically(animationSpec = folmeSpring(0.9f, 0.38f), targetOffsetY = offset)
-
-@Composable
-private fun readerGlassModifier(
-    preferencesEnabled: Boolean,
-    backdrop: Backdrop,
-    color: Color,
-    shape: androidx.compose.ui.graphics.Shape,
-) = if (preferencesEnabled) {
-    Modifier.drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(20.dp.toPx())
-        },
-        onDrawSurface = { drawRect(color) },
-    )
-} else {
-    Modifier
-}
-
-@Composable
-private fun readerGlassColor(): Color {
-    val baseAlpha = if (MiuixTheme.colorScheme.background.luminance() < 0.5f) 0.08f else 0.18f
-    return Color.White.copy(alpha = baseAlpha * LocalLiquidGlassOpacity.current)
-}
 
 /** A search hit: a publication [locator] (EPUB) or a TXT [itemIndex]/[scrollOffset]. */
 data class ReaderSearchResult(
