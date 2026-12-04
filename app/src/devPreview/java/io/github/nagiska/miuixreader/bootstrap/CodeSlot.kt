@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -43,8 +44,12 @@ internal class CodeSlot(private val info: ApplicationInfo) {
     }
 
     fun load(): CodePatch.Verified? {
-        if (!patch.exists()) return null
-        return DataInputStream(patch.openRead()).use { reader ->
+        val input = try {
+            patch.openRead()
+        } catch (_: FileNotFoundException) {
+            return null
+        }
+        return DataInputStream(input).use { reader ->
             if (reader.readUTF() != apkStamp()) return null
             CodePatch.verify(CodePatch.read(reader))
         }
