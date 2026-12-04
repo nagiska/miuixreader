@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MiuixReader Glasmio Live</string>
+    <string name="app_name">MiuixReader Glasmio 顶栏测试</string>
     <string name="reader_dev_preview_title">玻璃界面实时预览</string>
     <string name="reader_dev_preview_summary">共享布局已内置。要接收实时改动，只需绑定一次共享 Kotlin 文件；书架、设置和阅读页会共用，重启后无需重选。</string>
     <string name="reader_dev_preview_pick">绑定共享源码</string>

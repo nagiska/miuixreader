@@ -89,7 +89,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio.live" else ".debug"
+            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio.live.edges" else ".debug"
             versionNameSuffix = if (readerDevPreview) "-dev-preview" else "-debug"
             if (hasCiSigning && !readerDevPreview) signingConfig = signingConfigs.getByName("ci")
         }
@@ -180,6 +180,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines)
 
     implementation(libs.bundles.miuix)
+    implementation(libs.glasmio.scaffold)
     implementation(libs.glasmio.ui)
     implementation(libs.bundles.readium)
     implementation(libs.coil.compose)

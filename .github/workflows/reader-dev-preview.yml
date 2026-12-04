@@ -84,7 +84,7 @@ jobs:
           ./gradlew -PreaderDevPreview=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
           preview_apk=app/build/outputs/apk/debug/app-debug.apk
           aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
-          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.live"
+          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.live.edges"
           unzip -p "$preview_apk" assets/LiveShelfCard.kt | cmp - app/src/main/kotlin/io/github/nagiska/miuixreader/ui/LiveShelfCard.kt
           entries="$(unzip -Z1 "$preview_apk")"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
@@ -104,6 +104,7 @@ jobs:
           ./gradlew -PreaderDevPreview=true :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
           grep -F 'io.github.fast-compose:fast-compose:0.3.0' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
           grep -F 'io.github.neoruaa.glasmio:glasmio-ui:0.1.6' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
+          grep -F 'io.github.neoruaa.glasmio:glasmio-scaffold:0.1.6' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"
           if grep -E 'io\.github\.kyant0:backdrop(-android)?([ :]|$)' "$RUNNER_TEMP/reader-dev-preview-baseline/preview-dependencies.txt"; then
             echo "Legacy backdrop dependency is still present in the preview" >&2
             exit 1
@@ -117,7 +118,7 @@ jobs:
             | sort -u > "$normal_permissions"
           "$aapt2" dump permissions "$preview_apk" \
             | sed -n "/^[[:space:]]*uses-permission/p" \
-            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.live/<APP_ID>/g' \
+            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.live\.edges/<APP_ID>/g' \
             | sort -u > "$preview_permissions"
           test -s "$normal_permissions"
           diff -u "$normal_permissions" "$preview_permissions"
@@ -139,7 +140,7 @@ jobs:
       - name: Upload opt-in preview APK
         uses: actions/upload-artifact@v7
         with:
-          name: reader-glasmio-live-debug
+          name: reader-glasmio-live-edges-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

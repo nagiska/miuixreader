@@ -13,14 +13,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.safeDrawing
@@ -40,6 +41,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,20 +49,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,7 +83,12 @@ import io.github.nagiska.miuixreader.data.bookFormat
 import io.github.nagiska.miuixreader.data.overallReadingProgress
 import io.github.nagiska.miuixreader.ui.theme.ReaderTheme
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionStyle
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioScaffold
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioTopBar
 import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
 import io.github.neoruaa.glasmio.ui.GlasmioSlider
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
@@ -98,7 +108,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
@@ -748,34 +757,60 @@ private fun SettingsScreen(
     } else {
         Color.White
     }
-    Column(
-        Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .padding(horizontal = layout.settingsInset.dp),
-    ) {
-        // The header occupies its own measured row; the scroll viewport begins below it.
-        Spacer(Modifier.height(8.dp))
-        ReaderGlassPanel(Modifier.fillMaxWidth().height(layout.settingsHeader.dp)) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    val title = stringResourceCompat(R.string.settings)
+    val scrollState = rememberScrollState()
+    var titleHeight by remember { mutableIntStateOf(0) }
+    val showCompactTitle by remember(scrollState) {
+        derivedStateOf { titleHeight > 0 && scrollState.value >= titleHeight }
+    }
+    GlasmioScaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
+        edgeBlur = true,
+        topBar = {
+            // This layer owns only the back action and compact title, not another glass slab.
+            val fallback = if (GlasmioTheme.appearance.reduceTransparency) {
+                Modifier.background(GlasmioTheme.colors.groupedBackground)
+            } else Modifier
+            Box(
+                modifier = Modifier.fillMaxWidth().then(fallback)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .heightIn(min = layout.settingsHeader.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                GlasmioIconButton(onClick = onBack, sampleBackdrop = false, size = 44.dp) {
-                    Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back), tint = GlasmioTheme.colors.content)
-                }
-                GlassText(
-                    text = stringResourceCompat(R.string.settings),
-                    color = GlasmioTheme.colors.content,
-                    style = GlasmioTheme.typography.titleLarge,
+                GlasmioTopBar(
+                    title = if (showCompactTitle) title else "",
+                    collapseProgress = if (showCompactTitle) 1f else 0f,
+                    navigationStyle = GlasmioToolbarActionStyle.Separated,
+                    navigation = {
+                        GlasmioIconButton(onClick = onBack, size = 44.dp) {
+                            SfIcon(
+                                symbol = SfSymbol.ChevronBack,
+                                contentDescription = stringResourceCompat(R.string.back),
+                                size = 22.dp,
+                                mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl,
+                            )
+                        }
+                    },
                 )
             }
-        }
-        Spacer(Modifier.height(layout.settingsGap.dp))
+        },
+    ) { paddingValues ->
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
-                .verticalScroll(rememberScrollState()).navigationBarsPadding(),
+            modifier = Modifier.fillMaxSize().consumeWindowInsets(paddingValues)
+                .verticalScroll(scrollState).padding(paddingValues)
+                .padding(horizontal = layout.settingsInset.dp),
         ) {
+            // Use scrollable top padding so cards continue *under* the progressive blur.
+            GlassText(
+                text = title,
+                modifier = Modifier.fillMaxWidth().onSizeChanged { titleHeight = it.height }
+                    .padding(start = 4.dp, top = layout.settingsGap.dp, bottom = 16.dp)
+                    .semantics { heading() },
+                color = sectionColor,
+                style = GlasmioTheme.typography.headlineLarge,
+            )
             SettingsSection(stringResourceCompat(R.string.appearance), sectionColor)
             ReaderGlassCard(Modifier.fillMaxWidth()) {
                 Column(
