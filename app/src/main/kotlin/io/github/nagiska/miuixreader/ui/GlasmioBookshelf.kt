@@ -1,9 +1,7 @@
 package io.github.nagiska.miuixreader.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,11 +26,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.nagiska.miuixreader.R
 import io.github.nagiska.miuixreader.data.AppThemeMode
 import io.github.nagiska.miuixreader.data.ReaderPreferences
@@ -41,6 +35,8 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
+import io.github.neoruaa.glasmio.ui.GlasmioTopBar
+import io.github.neoruaa.glasmio.ui.GlasmioTopBarStyle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Search
@@ -87,50 +83,32 @@ internal fun GlasmioShelfBar(
     onImport: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(52.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (searchVisible) {
+    val edge = Modifier.fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        .padding(vertical = 8.dp)
+    if (searchVisible) {
+        Box(edge.padding(horizontal = 16.dp).height(52.dp), contentAlignment = Alignment.Center) {
             ShelfSearchField(query, onQueryChange, onCloseSearch)
-        } else {
-            ReaderGlassPanel(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(end = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = if (titleCollapsed) Alignment.Center else Alignment.CenterStart,
-                    ) {
-                        Text(
-                            text = stringResourceCompat(R.string.bookshelf_title),
-                            color = GlasmioTheme.colors.content,
-                            style = GlasmioTheme.typography.titleLarge,
-                            fontSize = if (titleCollapsed) 16.sp else 22.sp,
-                            fontWeight = if (titleCollapsed) FontWeight.Medium else FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-                    ShelfAction(MiuixIcons.Search, R.string.search, onSearch)
-                    ShelfAction(MiuixIcons.Add, R.string.import_books, onImport)
-                    ShelfAction(MiuixIcons.Settings, R.string.settings, onSettings)
-                }
-            }
         }
+    } else {
+        // This toolbar's action group owns its material. A second full-width glass
+        // shell would clip the group's press animation and draw glass over its buttons.
+        GlasmioTopBar(
+            title = stringResourceCompat(R.string.bookshelf_title),
+            modifier = edge,
+            style = if (titleCollapsed) GlasmioTopBarStyle.Default else GlasmioTopBarStyle.CompactLargeTitle,
+            actions = {
+                ShelfAction(MiuixIcons.Search, R.string.search, onSearch)
+                ShelfAction(MiuixIcons.Add, R.string.import_books, onImport)
+                ShelfAction(MiuixIcons.Settings, R.string.settings, onSettings)
+            },
+        )
     }
 }
 
 @Composable
 private fun ShelfAction(icon: ImageVector, label: Int, onClick: () -> Unit) {
-    // The bar already draws the sampled material; the buttons don't record it again.
-    GlasmioIconButton(onClick = onClick, sampleBackdrop = false, size = 44.dp) {
+    GlasmioIconButton(onClick = onClick, size = 44.dp) {
         Icon(icon, contentDescription = stringResourceCompat(label), tint = GlasmioTheme.colors.content)
     }
 }
