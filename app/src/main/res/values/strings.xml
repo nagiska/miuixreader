@@ -23,7 +23,7 @@
     <string name="back">Back</string>
     <string name="appearance">Appearance</string>
     <string name="liquid_glass">Liquid glass</string>
-    <string name="liquid_glass_summary">Use Backdrop glass surfaces on the bookshelf and reader</string>
+    <string name="liquid_glass_summary">Use Glasmio glass on the bookshelf, settings, and reader panels</string>
     <string name="liquid_glass_opacity">Glass opacity</string>
     <string name="theme_mode">Theme</string>
     <string name="theme_system">System</string>

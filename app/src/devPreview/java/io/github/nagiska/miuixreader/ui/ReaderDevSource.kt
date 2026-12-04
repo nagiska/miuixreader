@@ -5,6 +5,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import kotlin.time.Duration.Companion.milliseconds
+import ma7moud3ly.fast.compose.interpreter.Interpreter
+import ma7moud3ly.fast.compose.interpreter.Registry
+import ma7moud3ly.fast.compose.parser.KotlinParser
 import ma7moud3ly.fast.compose.parser.ast.Program
 
 internal const val LIVE_SHELF_ENTRY = "LiveShelfCard"
@@ -35,4 +39,17 @@ internal fun readShelfSource(input: InputStream): String {
     return source.removePrefix("\uFEFF").also {
         if (it.isBlank()) throw IOException("Preview file is empty")
     }
+}
+
+/** No app bindings, file access, or mutation are exposed to the layout function. */
+internal fun parseReaderPreviewLayout(source: String): ReaderGlassLayout? {
+    val result = KotlinParser.parse(source, path = "LiveShelfCard.kt")
+    if (result.hasErrors || !result.program.hasShelfEntry()) return null
+    if (result.program.functions.none { it.name == "readerGlassLayoutValues" && it.params.isEmpty() && it.receiver == null }) return null
+    var error = false
+    val interpreter = Interpreter(
+        result.program, Registry(), onError = { error = true }, onLog = {}, maxRunTime = 100.milliseconds,
+    )
+    val layout = ReaderGlassLayout.parse(interpreter.call("readerGlassLayoutValues"))
+    return layout.takeUnless { error }
 }

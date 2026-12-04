@@ -14,6 +14,8 @@ internal fun ShelfCardDetails(title: String, featured: Boolean) {
 }
 
 internal interface ShelfCardPreview {
+    val glassLayout: ReaderGlassLayout
+
     @Composable
     fun Controls()
 

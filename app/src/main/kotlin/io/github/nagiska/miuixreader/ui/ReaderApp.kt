@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.safeDrawing
@@ -33,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text as GlassText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
@@ -75,6 +78,11 @@ import io.github.nagiska.miuixreader.data.bookFormat
 import io.github.nagiska.miuixreader.data.overallReadingProgress
 import io.github.nagiska.miuixreader.ui.theme.ReaderTheme
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import kotlin.math.roundToInt
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
@@ -85,12 +93,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -98,8 +103,6 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Image
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -135,6 +138,7 @@ fun ReaderApp(
         CompositionLocalProvider(
             LocalLiquidGlassOpacity provides state.preferences.liquidGlassOpacity,
             LocalShelfCardPreview provides shelfPreview,
+            LocalReaderGlassLayout provides (shelfPreview?.glassLayout ?: DefaultReaderGlassLayout),
         ) {
             GlasmioLibrarySurfaces(
                 preferences = state.preferences,
@@ -738,69 +742,86 @@ private fun SettingsScreen(
     onClearReaderBackground: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val glassEnabled = preferences.liquidGlassEnabled
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            ReaderGlassPanel(
-                modifier = Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+    val layout = LocalReaderGlassLayout.current
+    val sectionColor = if (preferences.bookshelfBackgroundPath == null) {
+        GlasmioTheme.colors.content
+    } else {
+        Color.White
+    }
+    Column(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .padding(horizontal = layout.settingsInset.dp),
+    ) {
+        // The header occupies its own measured row; the scroll viewport begins below it.
+        Spacer(Modifier.height(8.dp))
+        ReaderGlassPanel(Modifier.fillMaxWidth().height(layout.settingsHeader.dp)) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TopAppBar(
-                    title = stringResourceCompat(R.string.settings),
-                    color = Color.Transparent,
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back))
-                        }
-                    },
+                GlasmioIconButton(onClick = onBack, sampleBackdrop = false, size = 44.dp) {
+                    Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back), tint = GlasmioTheme.colors.content)
+                }
+                GlassText(
+                    text = stringResourceCompat(R.string.settings),
+                    color = GlasmioTheme.colors.content,
+                    style = GlasmioTheme.typography.titleLarge,
                 )
             }
-        },
-    ) { paddingValues ->
+        }
+        Spacer(Modifier.height(layout.settingsGap.dp))
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
+                .verticalScroll(rememberScrollState()).navigationBarsPadding(),
         ) {
-            SmallTitle(text = stringResourceCompat(R.string.appearance))
-            ReaderGlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResourceCompat(R.string.theme_mode),
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
-                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                    )
-                    TabRowWithContour(
-                        tabs = listOf(
-                            stringResourceCompat(R.string.theme_system),
-                            stringResourceCompat(R.string.theme_light),
-                            stringResourceCompat(R.string.theme_dark),
+            SettingsSection(stringResourceCompat(R.string.appearance), sectionColor)
+            ReaderGlassCard(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassText(stringResourceCompat(R.string.theme_mode), color = GlasmioTheme.colors.content)
+                    GlasmioSegmentedControl(
+                        items = listOf(
+                            AppThemeMode.SYSTEM to stringResourceCompat(R.string.theme_system),
+                            AppThemeMode.LIGHT to stringResourceCompat(R.string.theme_light),
+                            AppThemeMode.DARK to stringResourceCompat(R.string.theme_dark),
                         ),
-                        selectedTabIndex = preferences.themeMode.ordinal,
-                        onTabSelected = { index ->
-                            AppThemeMode.entries.getOrNull(index)?.let(onThemeModeChange)
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        selected = preferences.themeMode,
+                        onSelected = onThemeModeChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 40.dp,
                     )
-                    SwitchPreference(
-                        title = stringResourceCompat(R.string.liquid_glass),
-                        summary = stringResourceCompat(R.string.liquid_glass_summary),
-                        checked = glassEnabled,
-                        onCheckedChange = onLiquidGlassChange,
-                    )
-                    SliderPreference(
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            GlassText(stringResourceCompat(R.string.liquid_glass), color = GlasmioTheme.colors.content)
+                            GlassText(
+                                stringResourceCompat(R.string.liquid_glass_summary),
+                                color = GlasmioTheme.colors.secondaryContent,
+                                style = GlasmioTheme.typography.bodyMedium,
+                            )
+                        }
+                        GlasmioSwitch(checked = preferences.liquidGlassEnabled, onCheckedChange = onLiquidGlassChange)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        GlassText(stringResourceCompat(R.string.liquid_glass_opacity), color = GlasmioTheme.colors.content)
+                        GlassText("${(preferences.liquidGlassOpacity * 100).roundToInt()}%", color = GlasmioTheme.colors.secondaryContent)
+                    }
+                    GlasmioSlider(
                         value = preferences.liquidGlassOpacity,
-                        onValueChange = onLiquidGlassOpacityChange,
-                        title = stringResourceCompat(R.string.liquid_glass_opacity),
-                        valueText = "${(preferences.liquidGlassOpacity * 100).toInt()}%",
+                        onValueChange = { onLiquidGlassOpacityChange((it * 10).roundToInt() / 10f) },
                         valueRange = MIN_LIQUID_GLASS_OPACITY..MAX_LIQUID_GLASS_OPACITY,
-                        steps = 7,
-                        showKeyPoints = false,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            SmallTitle(text = stringResourceCompat(R.string.backgrounds))
+            SettingsSection(stringResourceCompat(R.string.backgrounds), sectionColor)
             BackgroundPreferenceCard(
                 title = stringResourceCompat(R.string.bookshelf_background),
                 summary = stringResourceCompat(
@@ -835,6 +856,16 @@ private fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSection(title: String, color: Color) {
+    GlassText(
+        title,
+        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 8.dp),
+        color = color,
+        style = GlasmioTheme.typography.titleSmall,
+    )
+}
+
+@Composable
 private fun BackgroundPreferenceCard(
     title: String,
     summary: String,
@@ -843,7 +874,7 @@ private fun BackgroundPreferenceCard(
     onClear: () -> Unit,
 ) {
     ReaderGlassCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
     ) {
         Row(

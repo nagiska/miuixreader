@@ -1,6 +1,8 @@
 package io.github.nagiska.miuixreader.ui
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -8,8 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.nagiska.miuixreader.data.DEFAULT_LIQUID_GLASS_OPACITY
 import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.GlassDimensions
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.ui.GlasmioCard
@@ -27,6 +31,7 @@ internal fun ReaderGlasmioTheme(
 ) {
     GlasmioTheme(
         isDark = isDark,
+        dimensions = GlassDimensions(regularCornerRadius = LocalReaderGlassLayout.current.corner.dp),
         appearance = GlassAppearance(
             liquidGlassEnabled = liquidGlassEnabled,
             reduceTransparency = !liquidGlassEnabled,
@@ -37,7 +42,13 @@ internal fun ReaderGlasmioTheme(
 }
 
 @Composable
-internal fun readerSheetShape(): Shape = GlasmioTheme.shapes.medium.copy(
+private fun readerPanelShape(): CornerBasedShape {
+    val radius = CornerSize(LocalReaderGlassLayout.current.corner.dp)
+    return GlasmioTheme.shapes.medium.copy(radius, radius, radius, radius)
+}
+
+@Composable
+internal fun readerSheetShape(): Shape = readerPanelShape().copy(
     bottomEnd = ZeroCornerSize,
     bottomStart = ZeroCornerSize,
 )
@@ -46,8 +57,8 @@ internal fun readerSheetShape(): Shape = GlasmioTheme.shapes.medium.copy(
 @Composable
 internal fun ReaderGlassPanel(
     modifier: Modifier = Modifier,
-    shape: Shape = GlasmioTheme.shapes.medium,
-    frostRadius: Dp? = null,
+    shape: Shape = readerPanelShape(),
+    frostRadius: Dp = LocalReaderGlassLayout.current.frost.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {

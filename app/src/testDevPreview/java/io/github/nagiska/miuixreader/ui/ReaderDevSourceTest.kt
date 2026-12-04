@@ -78,6 +78,32 @@ class ReaderDevSourceTest {
         }
     }
 
+    @Test
+    fun builtInAndSharedSourceUseIdenticalGlassTokens() {
+        val source = File(requireNotNull(System.getProperty(SHELF_SOURCE_PROPERTY)))
+            .inputStream().use(::readShelfSource)
+        assertEquals(DefaultReaderGlassLayout, parseReaderPreviewLayout(source))
+    }
+
+    @Test
+    fun sourceCanTuneSettingsAndSheetAndRejectsUnsafeDimensions() {
+        val source = File(requireNotNull(System.getProperty(SHELF_SOURCE_PROPERTY)))
+            .inputStream().use(::readShelfSource)
+        val tokens = readerGlassLayoutValues().toMutableList().apply {
+            this[0] = 64
+            this[7] = 32
+        }
+        val body = Regex("""readerGlassLayoutValues\(\): List<Int> = listOf\([\s\S]*?\n\)""")
+        val prefix = "readerGlassLayoutValues(): List<Int> = listOf"
+        assertTrue(body.containsMatchIn(source))
+        assertEquals(
+            DefaultReaderGlassLayout.copy(settingsHeader = 64, sheetBottom = 32),
+            parseReaderPreviewLayout(source.replace(body, "$prefix(${tokens.joinToString()})")),
+        )
+        tokens[0] = -1
+        assertEquals(null, parseReaderPreviewLayout(source.replace(body, "$prefix(${tokens.joinToString()})")))
+    }
+
     private fun parseSnippet(source: String) = KotlinParser.parse(source, path = "ReaderDevSourceTest.kt")
         .also { assertFalse(it.diagnostics.joinToString(), it.hasErrors) }
 

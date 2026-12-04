@@ -33,11 +33,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,6 +101,8 @@ import io.github.nagiska.miuixreader.data.ReaderFontFamily
 import io.github.nagiska.miuixreader.data.ReaderPreferences
 import io.github.nagiska.miuixreader.data.contrastTextColor
 import io.github.nagiska.miuixreader.ui.LocalLiquidGlassOpacity
+import io.github.nagiska.miuixreader.ui.LocalReaderGlassLayout
+import io.github.nagiska.miuixreader.ui.rememberReaderPreviewGlassLayout
 import io.github.nagiska.miuixreader.ui.ReaderGlassCard
 import io.github.nagiska.miuixreader.ui.ReaderGlassPanel
 import io.github.nagiska.miuixreader.ui.ReaderGlasmioTheme
@@ -423,6 +425,7 @@ fun ReaderChrome(
 
     CompositionLocalProvider(
         LocalLiquidGlassOpacity provides preferences.liquidGlassOpacity,
+        LocalReaderGlassLayout provides rememberReaderPreviewGlassLayout(),
     ) {
         ReaderGlasmioTheme(
             isDark = chromeColors.background.luminance() < 0.5f,
@@ -590,7 +593,6 @@ private fun ReaderTopBar(
                         modifier = Modifier.fillMaxWidth()
                             .height(52.dp)
                             .graphicsLayer { translationY = -backProgress * size.height },
-                        frostRadius = 20.dp,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
@@ -706,7 +708,6 @@ private fun ReaderBottomBar(
                     ReaderGlassPanel(
                         modifier = modifier.fillMaxWidth()
                             .graphicsLayer { translationY = backProgress * size.height },
-                        frostRadius = 20.dp,
                         onClick = onClick,
                     ) {
                         Row(
@@ -770,6 +771,7 @@ private fun ReaderGlassSheet(
     var sheetHeight by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 120.dp.toPx() }
+    val glassLayout = LocalReaderGlassLayout.current
 
     LaunchedEffect(show) {
         if (show) offsetY = 0f
@@ -822,19 +824,20 @@ private fun ReaderGlassSheet(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .windowInsetsPadding(
-                                WindowInsets.navigationBars.union(WindowInsets.ime)
-                                    .only(WindowInsetsSides.Bottom),
-                            )
+                            .padding(horizontal = glassLayout.sheetInset.dp)
+                            .imePadding()
                             .graphicsLayer { translationY = offsetY + backProgress * sheetHeight },
                     ) {
                         ReaderGlassPanel(
                             modifier = Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height },
                             shape = readerSheetShape(),
-                            frostRadius = 24.dp,
+                            frostRadius = glassLayout.sheetFrost.dp,
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                            // Keep safe insets inside the material: the bottom band is glass too.
+                            Column(
+                                Modifier.fillMaxWidth().navigationBarsPadding()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = glassLayout.sheetBottom.dp),
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

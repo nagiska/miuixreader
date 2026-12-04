@@ -16,6 +16,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+/** Compiled into ordinary builds and packaged verbatim in the opt-in live build. */
+internal fun readerGlassLayoutValues(): List<Int> = listOf(
+    56, // settings header height (dp)
+    16, // settings horizontal inset (dp)
+    12, // space after the settings header (dp)
+    26, // glass corner radius (dp)
+    20, // toolbar and card frost radius (dp)
+    24, // reading sheet frost radius (dp)
+    12, // reading sheet horizontal inset (dp)
+    16, // reading sheet bottom content padding (dp), in addition to navigation insets
+)
+
 /** Shared by the compiled bookshelf and the opt-in development preview. */
 @Composable
 internal fun LiveShelfCard(
