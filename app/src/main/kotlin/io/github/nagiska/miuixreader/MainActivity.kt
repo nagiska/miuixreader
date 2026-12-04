@@ -24,6 +24,7 @@ import io.github.nagiska.miuixreader.data.BackgroundTarget
 import io.github.nagiska.miuixreader.data.ImportOutcome
 import io.github.nagiska.miuixreader.data.ReaderPreferences
 import io.github.nagiska.miuixreader.ui.ReaderApp
+import io.github.nagiska.miuixreader.ui.ReaderCodeBootCheckpoint
 import io.github.nagiska.miuixreader.ui.LibraryViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -92,6 +93,7 @@ class MainActivity : FragmentActivity() {
                 },
                 onEditBook = model::updateMetadata,
             )
+            ReaderCodeBootCheckpoint()
         }
     }
 

@@ -89,7 +89,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio.live.edges" else ".debug"
+            applicationIdSuffix = if (readerDevPreview) ".preview.glasmio.hot" else ".debug"
             versionNameSuffix = if (readerDevPreview) "-dev-preview" else "-debug"
             if (hasCiSigning && !readerDevPreview) signingConfig = signingConfigs.getByName("ci")
         }

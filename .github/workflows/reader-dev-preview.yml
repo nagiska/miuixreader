@@ -1,8 +1,8 @@
-name: Reader Glasmio Live
+name: Reader Hot Code
 
 on:
   push:
-    branches: [prototype/reader-glasmio-all-surfaces]
+    branches: [prototype-reader-hot-code]
 
 permissions:
   contents: read
@@ -71,6 +71,19 @@ jobs:
           verify_ordinary_apk "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" "io.github.nagiska.miuixreader.debug"
           verify_ordinary_apk "$RUNNER_TEMP/reader-dev-preview-baseline/release.apk" "io.github.nagiska.miuixreader"
 
+          python3 - <<'PYGUARD'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          root = Path(os.environ["RUNNER_TEMP"]) / "reader-dev-preview-baseline"
+          for apk in (root / "debug.apk", root / "release.apk"):
+              with ZipFile(apk) as z:
+                  assert b"ReaderCodeFactory" not in z.read("AndroidManifest.xml")
+                  for entry in z.namelist():
+                      if entry.endswith(".dex"):
+                          assert b"io/github/nagiska/miuixreader/bootstrap" not in z.read(entry), (apk, entry)
+          PYGUARD
+
           ./gradlew :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt"
           ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"
           if grep -E 'io\.github\.fast-compose:fast-compose|io\.github\.kyant0:backdrop(-android)?([ :]|$)' "$RUNNER_TEMP/reader-dev-preview-baseline/debug-dependencies.txt" "$RUNNER_TEMP/reader-dev-preview-baseline/release-dependencies.txt"; then
@@ -84,7 +97,7 @@ jobs:
           ./gradlew -PreaderDevPreview=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
           preview_apk=app/build/outputs/apk/debug/app-debug.apk
           aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
-          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.live.edges"
+          test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.hot"
           unzip -p "$preview_apk" assets/LiveShelfCard.kt | cmp - app/src/main/kotlin/io/github/nagiska/miuixreader/ui/LiveShelfCard.kt
           entries="$(unzip -Z1 "$preview_apk")"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
@@ -118,7 +131,7 @@ jobs:
             | sort -u > "$normal_permissions"
           "$aapt2" dump permissions "$preview_apk" \
             | sed -n "/^[[:space:]]*uses-permission/p" \
-            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.live\.edges/<APP_ID>/g' \
+            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.hot/<APP_ID>/g' \
             | sort -u > "$preview_permissions"
           test -s "$normal_permissions"
           diff -u "$normal_permissions" "$preview_permissions"
@@ -137,10 +150,33 @@ jobs:
             exit 1
           fi
 
-      - name: Upload opt-in preview APK
+      - name: Export app-owned code capsule
+        run: |
+          set -euo pipefail
+          aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          manifest="$("$aapt2" dump xmltree "$apk" --file AndroidManifest.xml)"
+          test "${manifest#*io.github.nagiska.miuixreader.bootstrap.ReaderCodeFactory}" != "$manifest"
+          test "${manifest#*:codeRecovery}" != "$manifest"
+          python3 -B -m unittest discover -s tools -p 'test_reader_hot_code.py'
+          mkdir -p "$RUNNER_TEMP/reader-hot-code"
+          python3 -B tools/reader_hot_code.py export --apk "$apk" --revision "$GITHUB_SHA" \
+            --info "$RUNNER_TEMP/reader-hot-code/host-info.json" \
+            --output "$RUNNER_TEMP/reader-hot-code/candidate.zip"
+
+      - name: Upload code capsule and build identity
         uses: actions/upload-artifact@v7
         with:
-          name: reader-glasmio-live-edges-debug
+          name: reader-hot-code-capsule
+          path: ${{ runner.temp }}/reader-hot-code/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload opt-in preview APK
+        if: contains(github.event.head_commit.message, '[hot-host]')
+        uses: actions/upload-artifact@v7
+        with:
+          name: reader-hot-code-host-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

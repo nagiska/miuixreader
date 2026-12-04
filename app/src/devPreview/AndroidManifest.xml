@@ -3,4 +3,23 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Live preview reads one selected document and never needs the engine's network permission. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <application
+        android:appComponentFactory="io.github.nagiska.miuixreader.bootstrap.ReaderCodeFactory"
+        tools:replace="android:appComponentFactory">
+        <activity
+            android:name="io.github.nagiska.miuixreader.bootstrap.CodeUpdateActivity"
+            android:exported="false" />
+        <activity
+            android:name="io.github.nagiska.miuixreader.bootstrap.CodeRecoveryActivity"
+            android:exported="true"
+            android:label="@string/reader_code_recovery_name"
+            android:process=":codeRecovery"
+            android:taskAffinity="${applicationId}.recovery">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MiuixReader Glasmio Edges</string>
+    <string name="app_name">MiuixReader Glasmio Hot</string>
+    <string name="reader_code_recovery_name">MiuixReader Patch Recovery</string>
     <string name="reader_dev_preview_title">Live glass UI</string>
     <string name="reader_dev_preview_summary">The shared layout is built in. To receive live edits, link the shared Kotlin file once. The same file applies to the bookshelf, settings, and reader.</string>
     <string name="reader_dev_preview_pick">Link shared source</string>

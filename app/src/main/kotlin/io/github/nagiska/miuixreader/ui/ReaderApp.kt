@@ -885,6 +885,7 @@ private fun SettingsScreen(
                 onClear = onClearReaderBackground,
             )
             LocalShelfCardPreview.current?.Controls()
+            ReaderCodeUpdateEntry()
             Spacer(Modifier.height(32.dp))
         }
     }
