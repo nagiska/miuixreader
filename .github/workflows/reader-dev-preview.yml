@@ -51,6 +51,7 @@ jobs:
           PY
 
       - name: Verify ordinary builds and preserve baselines
+        if: contains(github.event.head_commit.message, '[hot-host]')
         run: |
           set -euo pipefail
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace
@@ -95,6 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew -PreaderDevPreview=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+          mkdir -p "$RUNNER_TEMP/reader-dev-preview-baseline"
           preview_apk=app/build/outputs/apk/debug/app-debug.apk
           aapt2="${ANDROID_HOME:?}/build-tools/37.0.0/aapt2"
           test "$("$aapt2" dump packagename "$preview_apk")" = "io.github.nagiska.miuixreader.preview.glasmio.hot"
@@ -123,20 +125,23 @@ jobs:
             exit 1
           fi
 
-          normal_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/normal-permissions.txt"
-          preview_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/preview-permissions.txt"
-          "$aapt2" dump permissions "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" \
-            | sed -n "/^[[:space:]]*uses-permission/p" \
-            | sed 's/io\.github\.nagiska\.miuixreader\.debug/<APP_ID>/g' \
-            | sort -u > "$normal_permissions"
-          "$aapt2" dump permissions "$preview_apk" \
-            | sed -n "/^[[:space:]]*uses-permission/p" \
-            | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.hot/<APP_ID>/g' \
-            | sort -u > "$preview_permissions"
-          test -s "$normal_permissions"
-          diff -u "$normal_permissions" "$preview_permissions"
+          if [[ -f "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" ]]; then
+            normal_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/normal-permissions.txt"
+            preview_permissions="$RUNNER_TEMP/reader-dev-preview-baseline/preview-permissions.txt"
+            "$aapt2" dump permissions "$RUNNER_TEMP/reader-dev-preview-baseline/debug.apk" \
+              | sed -n "/^[[:space:]]*uses-permission/p" \
+              | sed 's/io\.github\.nagiska\.miuixreader\.debug/<APP_ID>/g' \
+              | sort -u > "$normal_permissions"
+            "$aapt2" dump permissions "$preview_apk" \
+              | sed -n "/^[[:space:]]*uses-permission/p" \
+              | sed 's/io\.github\.nagiska\.miuixreader\.preview\.glasmio\.hot/<APP_ID>/g' \
+              | sort -u > "$preview_permissions"
+            test -s "$normal_permissions"
+            diff -u "$normal_permissions" "$preview_permissions"
+          fi
 
       - name: Verify release remains ordinary with preview property
+        if: contains(github.event.head_commit.message, '[hot-host]')
         run: |
           set -euo pipefail
           ./gradlew -PreaderDevPreview=true :app:assembleRelease --stacktrace

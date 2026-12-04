@@ -1,15 +1,15 @@
 package io.github.nagiska.miuixreader.bootstrap
 
+import android.app.AppComponentFactory
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.util.Log
-import androidx.core.app.CoreComponentFactory
 import dalvik.system.InMemoryDexClassLoader
 import java.net.URL
 import java.util.Enumeration
 
 /** Own dev package only. Nothing in the recovery process is ever loaded from a patch. */
-class ReaderCodeFactory : CoreComponentFactory() {
+class ReaderCodeFactory : AppComponentFactory() {
     override fun instantiateClassLoader(cl: ClassLoader, aInfo: ApplicationInfo): ClassLoader {
         if (aInfo.packageName != CodePatch.PACKAGE || aInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 ||
             Application.getProcessName() != aInfo.packageName
