@@ -69,6 +69,13 @@ def dex_classes(data):
     return result
 
 
+def owns_code(descriptor):
+    # AAPT puts the app's R classes into the resource DEX alongside library R classes.
+    # These IDs (and BuildConfig) stay in the installed loader, not in the patch.
+    return descriptor.startswith(APP) and descriptor not in {APP + b"R;", APP + b"BuildConfig;"} \
+        and not descriptor.startswith(APP + b"R$")
+
+
 def record(digest, name, content_hash):
     name = name.encode("utf-8")
     digest.update(struct.pack(">I", len(name)))
@@ -89,9 +96,9 @@ def inspect_apk(apk, source):
                 must(i.file_size <= MAX_DEX, "DEX exceeds export limit")
                 data = z.read(i)
                 definitions = dex_classes(data)
-                owned = sum(name.startswith(APP) for name in definitions)
-                must(owned == 0 or owned == len(definitions), "Application classes share a DEX with dependencies")
-                if owned:
+                if any(owns_code(name) for name in definitions):
+                    foreign = sorted(x for x in definitions if not x.startswith(APP))
+                    must(not foreign, f"Application code shares {i.filename} with {foreign[:3]}")
                     must(not classes.intersection(definitions), "App classes duplicated across DEX files")
                     classes.update(definitions)
                     own.append(data)

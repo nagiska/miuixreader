@@ -43,7 +43,7 @@ class HotCodeTest(unittest.TestCase):
     def apk(self, name, *, app=hot.REQUIRED, manifest=b"stable", change=b"", lib=b"", signing=b"one"):
         path = self.root / name
         with ZipFile(path, "x") as z:
-            z.writestr("classes.dex", synthetic_dex({b"Landroidx/Foo;"}, lib))
+            z.writestr("classes.dex", synthetic_dex({b"Landroidx/Foo;", hot.APP + b"R$style;", hot.APP + b"R;"}, lib))
             z.writestr("classes2.dex", synthetic_dex(app, change))
             z.writestr("AndroidManifest.xml", manifest)
             z.writestr("resources.arsc", b"resource table")
@@ -61,7 +61,7 @@ class HotCodeTest(unittest.TestCase):
         self.assertNotEqual(fingerprint, hot.inspect_apk(self.root / "host.apk", self.root)[1])
 
     def test_reject_mixed_dex_and_missing_components(self):
-        with self.assertRaisesRegex(ValueError, "share a DEX"):
+        with self.assertRaisesRegex(ValueError, "Application code shares"):
             hot.inspect_apk(self.apk("mixed.apk", app=hot.REQUIRED | {b"Lforeign/X;"}), self.root)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             hot.inspect_apk(self.apk("partial.apk", app={hot.APP + b"MainActivity;"}), self.root)
