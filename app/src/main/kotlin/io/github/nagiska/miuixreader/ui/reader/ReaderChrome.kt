@@ -4,6 +4,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -17,7 +18,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -47,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text as GlassText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -106,12 +107,18 @@ import io.github.nagiska.miuixreader.ui.rememberReaderPreviewGlassLayout
 import io.github.nagiska.miuixreader.ui.ReaderGlassCard
 import io.github.nagiska.miuixreader.ui.ReaderGlassPanel
 import io.github.nagiska.miuixreader.ui.ReaderGlasmioTheme
-import io.github.nagiska.miuixreader.ui.readerSheetShape
+import io.github.nagiska.miuixreader.ui.ReaderPopupCard
+import io.github.nagiska.miuixreader.ui.readerPopupInsets
+import io.github.nagiska.miuixreader.ui.readerPopupScrim
 import io.github.nagiska.miuixreader.ui.stringResourceCompat
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionGroup
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.nagiska.miuixreader.tts.NarrationPhase
 import io.github.nagiska.miuixreader.tts.NarrationPlaybackState
 import kotlinx.coroutines.CancellationException
@@ -267,7 +274,8 @@ fun ReaderChrome(
     val notifyBackGesture by rememberUpdatedState(onBackGestureChanged)
     var backGestureActive by remember { mutableStateOf(false) }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    chrome.AutoHide(enabled = autoHideEnabled && !backGestureActive && !imeVisible)
+    var topBarTouched by remember { mutableStateOf(false) }
+    chrome.AutoHide(enabled = autoHideEnabled && !topBarTouched && !backGestureActive && !imeVisible)
     LaunchedEffect(chrome.visible) {
         topVisibility.targetState = chrome.visible
         bottomVisibility.targetState = chrome.visible
@@ -379,6 +387,7 @@ fun ReaderChrome(
             notifyBackGesture(false)
         }
     }
+    var chromeTop by remember { mutableFloatStateOf(0f) }
     var topBarBottom by remember { mutableStateOf(0f) }
     var bottomBarTop by remember { mutableStateOf(Float.MAX_VALUE) }
     val dismissModifier = if (
@@ -412,8 +421,8 @@ fun ReaderChrome(
                 }
                 if (
                     isTap &&
-                    down.position.y > topBarBottom &&
-                    down.position.y < bottomBarTop
+                    down.position.y + chromeTop > topBarBottom &&
+                    down.position.y + chromeTop < bottomBarTop
                 ) {
                     chrome.hide()
                 }
@@ -439,6 +448,7 @@ fun ReaderChrome(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .onGloballyPositioned { chromeTop = it.positionInWindow().y }
                             .then(dismissModifier),
                     ) {
                         ReaderTopBar(
@@ -454,7 +464,7 @@ fun ReaderChrome(
                             searchAvailable = searchAvailable,
                             onNarration = { chrome.open(ReaderPanel.NARRATION) },
                             narrationAvailable = narrationAvailable,
-                            colors = chromeColors,
+                            onTouchChanged = { topBarTouched = it },
                             backProgress = animatedChromeProgress,
                             modifier = Modifier.onGloballyPositioned {
                                 topBarBottom = it.positionInWindow().y + it.size.height.toFloat()
@@ -570,108 +580,96 @@ private fun ReaderTopBar(
     searchAvailable: Boolean,
     onNarration: () -> Unit,
     narrationAvailable: Boolean,
-    colors: Colors,
+    onTouchChanged: (Boolean) -> Unit,
     backProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
+    val touchChanged by rememberUpdatedState(onTouchChanged)
     val typographyDescription = stringResourceCompat(R.string.typography)
+    val actions = listOf(tocAvailable, searchAvailable, narrationAvailable, supportsTypography, supportsTypography).count { it }
     AnimatedVisibility(
         visibleState = visibility,
         modifier = Modifier.fillMaxWidth(),
         enter = readerEnter { -it } + fadeIn(animationSpec = folmeSpring(0.9f, 0.38f)),
         exit = readerExit { -it } + fadeOut(animationSpec = folmeSpring(0.9f, 0.38f)),
     ) {
-        MiuixTheme(colors = colors) {
-            CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-                Box(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+        Box(
+            modifier = modifier.fillMaxWidth()
+                .graphicsLayer { translationY = -backProgress * size.height },
+        ) {
+            if (GlasmioTheme.appearance.usesBackdrop) {
+                Box(Modifier.matchParentSize().progressiveBlurBackdrop(LocalGlassBackdrop.current, progress = 1f))
+            }
+            BoxWithConstraints(
+                Modifier.fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                // Keep a visible title alongside the trailing group, even on narrow phones.
+                val actionSize = ((maxWidth - 44.dp - 52.dp - (8 * (actions + 1)).dp) /
+                    actions.coerceAtLeast(1)).coerceIn(32.dp, 44.dp)
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).pointerInput(Unit) {
+                        // Observe the press lifecycle without consuming input from buttons or system back.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            touchChanged(true)
+                            try {
+                                var pressed: Boolean
+                                do {
+                                    pressed = awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }
+                                } while (pressed)
+                            } finally {
+                                touchChanged(false)
+                            }
+                        }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ReaderGlassPanel(
-                        modifier = Modifier.fillMaxWidth()
-                            .height(52.dp)
-                            .graphicsLayer { translationY = -backProgress * size.height },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(onClick = onBack) {
-                                Icon(MiuixIcons.Back, contentDescription = stringResourceCompat(R.string.back))
-                            }
-                            BoxWithConstraints(
-                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                val titleUnits = remember(title) {
-                                    title.sumOf { character ->
-                                        if (character.code > 0xFF) 1.0 else 0.56
-                                    }.toFloat().coerceAtLeast(1f)
-                                }
-                                val density = LocalDensity.current.density
-                                val fontScale = LocalDensity.current.fontScale
-                                val fittedSize = (maxWidth.value / (titleUnits * density * fontScale))
-                                    .coerceIn(10f, 17f).sp
-                                Text(
-                                    text = title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MiuixTheme.textStyles.title3.copy(
-                                        fontSize = fittedSize,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                )
-                            }
-                            if (tocAvailable) {
-                                IconButton(onClick = onToc) {
-                                    Icon(
-                                        MiuixIcons.ListView,
-                                        contentDescription = stringResourceCompat(R.string.table_of_contents),
-                                    )
-                                }
-                            }
-                            if (searchAvailable) {
-                                IconButton(onClick = onSearch) {
-                                    Icon(
-                                        MiuixIcons.Search,
-                                        contentDescription = stringResourceCompat(R.string.search_in_book),
-                                    )
-                                }
-                            }
-                            if (narrationAvailable) {
-                                IconButton(onClick = onNarration) {
-                                    Icon(
-                                        MiuixIcons.VolumeUp,
-                                        contentDescription = stringResourceCompat(R.string.narration),
-                                    )
-                                }
-                            }
+                    ReaderToolbarAction(MiuixIcons.Back, R.string.back, onBack, 44.dp)
+                    GlassText(
+                        text = title,
+                        color = GlasmioTheme.colors.content,
+                        style = GlasmioTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (actions > 0) {
+                        GlasmioToolbarActionGroup {
+                            if (tocAvailable) ReaderToolbarAction(MiuixIcons.ListView, R.string.table_of_contents, onToc, actionSize)
+                            if (searchAvailable) ReaderToolbarAction(MiuixIcons.Search, R.string.search_in_book, onSearch, actionSize)
+                            if (narrationAvailable) ReaderToolbarAction(MiuixIcons.VolumeUp, R.string.narration, onNarration, actionSize)
                             if (supportsTypography) {
-                                IconButton(onClick = onTypography) {
-                                    Text(
+                                GlasmioIconButton(onClick = onTypography, size = actionSize) {
+                                    GlassText(
                                         text = "Aa",
-                                        modifier = Modifier.semantics {
-                                            contentDescription = typographyDescription
-                                        },
+                                        modifier = Modifier.semantics { contentDescription = typographyDescription },
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MiuixTheme.colorScheme.onSurface,
+                                        color = GlasmioTheme.colors.content,
                                     )
                                 }
-                                IconButton(onClick = onBackground) {
-                                    Icon(
-                                        MiuixIcons.Background,
-                                        contentDescription = stringResourceCompat(R.string.reader_background),
-                                    )
-                                }
+                                ReaderToolbarAction(MiuixIcons.Background, R.string.reader_background, onBackground, actionSize)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderToolbarAction(icon: ImageVector, label: Int, onClick: () -> Unit, size: Dp) {
+    GlasmioIconButton(onClick = onClick, size = size) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResourceCompat(label),
+            modifier = Modifier.size(22.dp),
+            tint = GlasmioTheme.colors.content,
+        )
     }
 }
 
@@ -767,21 +765,30 @@ private fun ReaderGlassSheet(
     backProgress: Float = 0f,
     content: @Composable () -> Unit,
 ) {
-    var offsetY by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val dragOffset by animateFloatAsState(
+        targetValue = offsetY,
+        animationSpec = if (dragging) snap() else folmeSpring(0.9f, 0.38f),
+        label = "sheetDragReturn",
+    )
     var sheetHeight by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 120.dp.toPx() }
     val glassLayout = LocalReaderGlassLayout.current
 
     LaunchedEffect(show) {
-        if (show) offsetY = 0f
+        if (show) {
+            offsetY = 0f
+            dragging = false
+        }
     }
 
     AnimatedVisibility(
         visible = show,
         modifier = Modifier.fillMaxSize(),
-        enter = readerEnter { it } + fadeIn(animationSpec = folmeSpring(0.9f, 0.38f)),
-        exit = readerExit { it } + fadeOut(animationSpec = folmeSpring(0.9f, 0.38f)),
+        enter = fadeIn(animationSpec = folmeSpring(0.9f, 0.38f)),
+        exit = fadeOut(animationSpec = folmeSpring(0.9f, 0.38f)),
     ) {
         MiuixTheme(colors = colors) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
@@ -789,6 +796,7 @@ private fun ReaderGlassSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(readerPopupScrim())
                             .pointerInput(show) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(
@@ -824,18 +832,16 @@ private fun ReaderGlassSheet(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(horizontal = glassLayout.sheetInset.dp)
-                            .imePadding()
-                            .graphicsLayer { translationY = offsetY + backProgress * sheetHeight },
+                            .readerPopupInsets()
+                            .animateEnterExit(enter = readerEnter { it }, exit = readerExit { it })
+                            .graphicsLayer { translationY = dragOffset + backProgress * sheetHeight },
                     ) {
-                        ReaderGlassPanel(
+                        ReaderPopupCard(
                             modifier = Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height },
-                            shape = readerSheetShape(),
-                            frostRadius = glassLayout.sheetFrost.dp,
+                            solidColor = colors.background,
                         ) {
-                            // Keep safe insets inside the material: the bottom band is glass too.
                             Column(
-                                Modifier.fillMaxWidth().navigationBarsPadding()
+                                Modifier.fillMaxWidth()
                                     .padding(start = 16.dp, end = 16.dp, bottom = glassLayout.sheetBottom.dp),
                             ) {
                                 Box(
@@ -844,11 +850,13 @@ private fun ReaderGlassSheet(
                                         .height(28.dp)
                                         .pointerInput(show) {
                                             detectVerticalDragGestures(
+                                                onDragStart = { dragging = true },
                                                 onVerticalDrag = { change, dragAmount ->
                                                     change.consume()
                                                     offsetY = (offsetY + dragAmount).coerceAtLeast(0f)
                                                 },
                                                 onDragEnd = {
+                                                    dragging = false
                                                     if (offsetY > dismissThreshold) {
                                                         onDismiss()
                                                     } else {
@@ -856,6 +864,7 @@ private fun ReaderGlassSheet(
                                                     }
                                                 },
                                                 onDragCancel = {
+                                                    dragging = false
                                                     offsetY = 0f
                                                 },
                                             )

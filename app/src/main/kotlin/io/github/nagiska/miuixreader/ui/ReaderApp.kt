@@ -2,6 +2,9 @@ package io.github.nagiska.miuixreader.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -18,12 +21,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -440,14 +440,14 @@ private fun BookshelfGlassSheet(
         }
     }
     BackHandler(enabled = show && book != null) { dismissSheet() }
-    AnimatedVisibility(
-        visible = show && book != null,
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = show && book != null
+    AnimatedVisibility(visibleState = visibility, modifier = Modifier.fillMaxSize(), enter = fadeIn()) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(readerPopupScrim())
                     .pointerInput(show) {
                         awaitEachGesture {
                             val down = awaitFirstDown(
@@ -479,90 +479,81 @@ private fun BookshelfGlassSheet(
                         }
                     },
             )
-            ReaderGlassPanel(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .windowInsetsPadding(
-                        WindowInsets.navigationBars.union(WindowInsets.ime)
-                            .only(WindowInsetsSides.Bottom),
-                    ),
-                shape = readerSheetShape(),
-                frostRadius = 20.dp,
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(
-                        text = stringResourceCompat(R.string.edit_book_info),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                        textAlign = TextAlign.Center,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 58.dp, height = 82.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center,
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().readerPopupInsets()) {
+                ReaderPopupCard(Modifier.fillMaxWidth().animateEnterExit(enter = slideInVertically { it })) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        Text(
+                            text = stringResourceCompat(R.string.edit_book_info),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                            textAlign = TextAlign.Center,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (book?.coverPath != null) {
-                                AsyncImage(
-                                    model = book.coverPath,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 58.dp, height = 82.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (book?.coverPath != null) {
+                                    AsyncImage(
+                                        model = book.coverPath,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Icon(MiuixIcons.Image, contentDescription = null)
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    onImportCover()
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
                                 Icon(MiuixIcons.Image, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResourceCompat(R.string.change_cover))
                             }
                         }
-                        Button(
-                            onClick = {
-                                keyboardController?.hide()
-                                focusManager.clearFocus(force = true)
-                                onImportCover()
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(MiuixIcons.Image, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResourceCompat(R.string.change_cover))
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        state = titleState,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = stringResourceCompat(R.string.title_label),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    TextField(
-                        state = authorState,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = stringResourceCompat(R.string.author_label),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(
-                            text = stringResourceCompat(R.string.cancel),
-                            onClick = dismissSheet,
-                            modifier = Modifier.weight(1f),
+                        Spacer(Modifier.height(12.dp))
+                        TextField(
+                            state = titleState,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = stringResourceCompat(R.string.title_label),
                         )
-                        Button(
-                            onClick = {
-                                keyboardController?.hide()
-                                focusManager.clearFocus(force = true)
-                                onSave(titleState.text.toString(), authorState.text.toString())
-                            },
-                            enabled = titleState.text.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResourceCompat(R.string.save))
+                        Spacer(Modifier.height(8.dp))
+                        TextField(
+                            state = authorState,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = stringResourceCompat(R.string.author_label),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TextButton(
+                                text = stringResourceCompat(R.string.cancel),
+                                onClick = dismissSheet,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(
+                                onClick = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    onSave(titleState.text.toString(), authorState.text.toString())
+                                },
+                                enabled = titleState.text.isNotBlank(),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(stringResourceCompat(R.string.save))
+                            }
                         }
                     }
                 }
